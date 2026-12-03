@@ -44,3 +44,5 @@ Made on 2026-11-19 (task 7.2, design D12 plus user decisions of 2026-11-18):
   `environment/repo/` from the reviewed copy, adding a note on the snapshot setup. It
   validates the result with jq, since the base image has no Python, and runs as a
   one-trial campaign through `fr run`.
+- 2026-12-03: the template's `[agent] timeout_sec` is a 4-hour hang guard. Agent time is
+  recorded per trial and never graded, so a long run is not a failure.

@@ -2,6 +2,19 @@
 
 Landed progress, newest first. Planning and task status live under `openspec/changes/`.
 
+## 2026-11-26
+
+- Authored the private R1-28 catalog credential-loading task and recorded the
+  queue-only scope and provenance for R1-20. Dropped N14 from the active
+  selection because reproducing the original failure depends on a live media
+  service.
+- R1-28 passed deterministic validation. The local memory and vision profile
+  was used for diagnostics. The agentic smoke is pending.
+- Hydrogen High authored the private R1-20 queue task through hcom. The
+  verifier was tightened after review. The reference passed five offline
+  trials, the alternative passed, and the no-op and eight near misses scored
+  zero. The agentic smoke is pending.
+
 ## 2026-11-21
 
 ### Added
