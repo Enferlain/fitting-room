@@ -19,6 +19,7 @@ from pathlib import Path
 
 from fitting_room.bench_native import ensure_environment
 from fitting_room.config import Campaign, ConfigError, ConfigRoot, RunConfig
+from fitting_room.environments.cache import cache_mounts, validate_cache_paths
 from fitting_room.environments.podman import IMPORT_PATH, task_repo, validate_gpu
 from fitting_room.harness_store import BINARIES, ensure_harness
 from fitting_room.podman_host import (
@@ -374,6 +375,13 @@ def run_campaign(
                 repo: ensure_environment(repo, store, root.path / "repos")
                 for repo in sorted(set(podman_tasks.values()) - {None})
             }
+            for task, repo in podman_tasks.items():
+                if repo and (seed := benchmark[repo].get("native")):
+                    with snapshot_lock(task / "environment", exclusive=False):
+                        mounts = cache_mounts(task / "environment/repo", repo, benchmark[repo])
+                    for run in campaign.runs:
+                        parent = results_root / campaign.config.name / run.name
+                        validate_cache_paths(Path(seed), mounts, parent)
             podman_jobs = {
                 run.name: {
                     "repo_environments": benchmark,

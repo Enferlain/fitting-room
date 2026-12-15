@@ -4,11 +4,14 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-15
 
+- Replaced per-trial Cargo and target copies with private Podman overlays.
+  Two concurrent Harbor controls passed at 583 MiB each. Added native
+  snapshot checks before repeats and [guidance for new tasks](docs/trial-writes.md#before-scaling-a-task-or-benchmark).
 - [Measured Podman trial writes](docs/trial-writes.md). Copying warmed
   Cargo and target directories caused 70% of writes in the hcom reference
   run. Private overlay volumes reduced writes from 1,960 to 583 MiB.
   Disabling incremental compilation for the verifier brought the total to
-  255 MiB. All three runs passed the 12 checks. Trial defaults are unchanged.
+  255 MiB. All three runs passed the 12 checks. These were standalone probes.
 
 ## 2026-12-14
 

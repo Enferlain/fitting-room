@@ -3,7 +3,7 @@
 The largest repeatable cost in the hcom validation was copying warm
 dependencies. On this WSL ext4 host those copies accounted for **70% of
 the writes** in a representative trial. Reusing the dependencies already
-saves compilation. The next step is to avoid copying them.
+saves compilation. The runner now uses private overlays for these caches.
 
 ## What the journal measures
 
@@ -49,7 +49,7 @@ and ran the task's own verifier. All three configurations passed all
 12 checks. One run per configuration measures the scale of the effect.
 It does not establish a timing distribution.
 
-| Phase, MiB written | Current copies | Private overlays | Private overlays with incremental compilation off |
+| Phase, MiB written | Original copies | Private overlays | Private overlays with incremental compilation off |
 |---|---:|---:|---:|
 | Copy repository | 10.85 | 10.85 | 10.85 |
 | Prepare Cargo home | 602.38 | 0 | 0 |
@@ -58,7 +58,7 @@ It does not establish a timing distribution.
 | Build and run verifier | 571.86 | 572.06 | 243.87 |
 | **Total** | **1,959.92** | **583.21** | **255.03** |
 
-The current setup in `src/fitting_room/environments/podman.py` uses
+The former setup in `src/fitting_room/environments/podman.py` used
 `cp -a --reflink=auto`. The two copies alone wrote 1,376.90 MiB on
 this host. A separate setup-only run reproduced both deltas. The
 incremental directory occupied about 390 MiB after the default build.
@@ -95,29 +95,80 @@ planning setup failures wrote 37.51 GiB. Together these accounted for
 53% of the pytortch-backend-experiments total. The first group predated
 the package guard. The second needed a missing historical CubeCL checkout.
 Both copied warmed native targets before failing. The adapted planning
-controls used archived sources and had a 520 MiB median. They still
-copy Cargo home. Check prerequisites once before launching repeats
+controls used archived sources and had a 520 MiB median. Those runs still
+copied Cargo home. Check prerequisites once before launching repeats
 (`fitting-room-yec`).
 
-## Proposed rollout
+## What changed
 
-1. Start with Cargo home and the shared Rust target path
-   (`fitting-room-enj`). The prototype used Compose local volumes with
-   driver options `type=overlay`, `device=overlay` and
-   `o=lowerdir=<seed>,upperdir=<private>,workdir=<private-work>`.
-   Set `volume.nocopy` and give every mount its own fresh upper and work
-   directories on the same filesystem. Mount at the existing paths.
-   The test verified overlay mounts and a disposable sentinel write left
-   its lower file unchanged. Keep the repository copy. The short `:O`
-   syntax previously became a writable bind through the API.
-2. Verify concurrent isolation, a clean second trial, unchanged seed
-   contents, and error and cancellation cleanup through Harbor before
-   enabling this. Harbor's current `delete=false` runs Compose down
-   without removing named volumes. The prototype explicitly removed its
-   own volumes and requires separate cleanup of upper and work directories.
-   Never mount a shared writable target. Mounting nested native targets
-   can create directories in snapshots that predate the package.
-3. Evaluate disabling incremental builds only for one-shot verifier work
-   (`fitting-room-5e8`). An agent may already have compiled the project
-   or may need several edit/build cycles. Test that case separately.
-   The prototype changed no benchmark defaults.
+Two concurrent Harbor oracle trials on this host wrote **582.88 and
+582.89 MiB** in their main scopes. Both passed all 12 checks. A subsequent nop wrote
+583.01 MiB and correctly failed five checks with no setup error. The SHA-256
+digest over all regular file paths and contents in the two hcom seed
+trees matched before and after. No volumes or private build trees remained.
+An additional synthetic Harbor fixture used the real pytortch dependencies
+with a marker-writing build script. Two starts saw fresh Cargo, native and
+bridge targets. A failing build and cancellation during setup also cleaned
+up. This fixture checks mounts and lifetime, not a full CUDA build.
+
+The runner now creates a local Podman overlay volume per writable cache.
+Each gets a fresh name, upper and work directory. Compose uses
+`volume.nocopy`. Setup checks the live mount against the expected paths
+before any task command. A missing overlay fails setup. The read-only
+snapshot still gets copied so normal Git edits work. The runner checks
+the native package before creating nested mounts, rejects paths that
+would hide snapshot content, and catches the historical build script
+that needs a pinned nested CubeCL checkout before scheduling repeats.
+
+Harbor runs Compose down without deleting images. The runner removes only
+its own unused volumes and then their temporary directories. After a hard
+kill or a failed teardown, compare `podman ps -a`, `podman volume ls` and
+`podman volume inspect NAME` with that trial's `*.compose.json`. Check
+the exact volume name and upper/work paths. Resolve any container still
+using the volume before removing it with `podman volume rm NAME`. Only
+after all that trial's volumes are gone may its matching `.fr-cache-*`
+directory be removed. Never force removal, delete the lower directory,
+or prune unrelated resources.
+
+## Before scaling a task or benchmark
+
+1. **Keep the starting state small.** Exclude generated trees, indexes,
+   build products and unused evidence at materialization. Check tracked
+   file count and size. Include only fixtures the task needs. Check for
+   missing submodules, pins and offline dependencies on the canonical
+   environment before requesting repeats.
+2. **Share immutable inputs.** Warm dependencies once per repo. Remove
+   first-party build outputs that could reveal a newer solution. Mount
+   tools and models read-only. For writable caches use verified private
+   overlays. Avoid bulk copies, including reflink-auto on ext4, and
+   shared writable caches. Never rely on Podman's short `:O` through the
+   Compose API. Keep builds out of planning tasks unless needed for the
+   evidence or the canonical setup.
+3. **Run one required control first.** Check setup and verifier logs.
+   A nop still runs the verifier. Compare its writes with a similar task
+   and check which crates compiled. Multiply measured writes by planned
+   attempts, variants and retries. Stop on repeated setup failures or an
+   unexplained cache-sized increase. Diagnose before scaling. Keep all
+   required validation runs and record failures. Write counts are a
+   diagnostic, never part of a model's score.
+4. **For new environments or toolkits**, separate setup, indexing, agent
+   activity and verification using the phase method above. Check two
+   concurrent trials, a clean retry, unchanged seed hashes, failure and
+   cancellation cleanup. Do not copy an index per trial or reuse one
+   containing another trial's edits. Recheck after runtime upgrades.
+
+On this host, capture the container ID while the control runs using
+`podman ps --no-trunc`. After teardown read its main scope in bytes with
+
+```sh
+journalctl --user -b "USER_UNIT=libpod-${id}.scope" \
+  MESSAGE_ID=ae8f7b866b0347b9af31fe1c80b127c0 -o json |
+  jq -r '.IO_METRIC_WRITE_BYTES // empty'
+```
+
+Set `id` to the full main container ID. Missing accounting means unknown.
+For completed trials use the create-event join above. Compare like
+workloads. A read-only task should no longer pay the former 1,377 MiB
+hcom cache copy. A verifier compiling hcom still writes hundreds of MiB.
+Incremental compilation remains unchanged pending evaluation of agents
+that build before verification (`fitting-room-5e8`).

@@ -494,51 +494,35 @@ def test_pytortch_uses_read_only_llvm_seed_at_warmed_path(tmp_path):
         for mount in service["volumes"]
     )
     assert any("stage0/isolate_python.py" in command for command in setup)
-    assert "cubecl_torch/native/build.sh" in setup[-1]
+    assert not any("fr-native-seed" in command for command in setup)
 
 
-@pytest.mark.parametrize("build_exit", [None, 0, 7])
-def test_pytortch_only_builds_an_existing_package(tmp_path, build_exit):
-    import subprocess
+def test_native_preflight_before_repeats(tmp_path, monkeypatch):
+    from fitting_room import runner
 
-    from fitting_room.environments.podman import FrPodmanOptions, trial_service
-
-    seed = tmp_path / "seed"
-    for name in ("target", "bridge-target"):
-        (seed / name).mkdir(parents=True)
-        (seed / name / "marker").touch()
-    _, setup = trial_service(
-        tmp_path,
-        "pytortch-backend-experiments",
-        {
-            "kind": "pytortch",
-            "rust": "1.99.1",
-            "native": str(seed),
-            "venv": str(tmp_path / "venv"),
-            "python": str(tmp_path / "bin/python"),
-        },
-        FrPodmanOptions(),
-        0,
+    campaign = make_campaign(tmp_path, [RunConfig(name="o", harness="oracle", model=None)])
+    task = campaign.task_dirs[-1]
+    (task / "task.toml").write_text(
+        f'[metadata]\nrepo = "fixture"\n[environment]\ndocker_image = "{BASE_IMAGE}"\n'
     )
-    native = tmp_path / "cubecl_torch/native"
-    if build_exit is not None:
-        native.mkdir(parents=True)
-        build = native / "build.sh"
-        build.write_text(f"#!/bin/sh\ntouch built\nexit {build_exit}\n")
-        build.chmod(0o755)
-    command = "; ".join(step for step in setup if "cubecl_torch" in step)
-    assert command
-    result = subprocess.run(
-        ["bash", "-ec", command.replace("/opt/fr-native-seed", "./seed")], cwd=tmp_path
-    )
-    if build_exit is None:
-        assert result.returncode == 0
-        assert not native.parent.exists()
-    else:
-        assert result.returncode == build_exit
-        assert (tmp_path / "built").is_file()
-        assert (native / "target/marker").is_file()
-        assert (native / "bridge/target/marker").is_file()
+    snapshot = task / "environment/repo"
+    (snapshot / ".git").mkdir(parents=True)
+    native = snapshot / "cubecl_torch/native"
+    native.mkdir(parents=True)
+    (native / "build.sh").write_text('git -C "../../.stage0-sources/cubecl" rev-parse HEAD')
+    monkeypatch.setattr(runner, "ensure_environment", lambda *_: {"kind": "pytortch", "native": str(tmp_path)})
+    calls = []
+    with pytest.raises(ConfigError, match="pinned .stage0-sources"):
+        run_campaign(campaign, tmp_path / "results", ROOT(tmp_path), invoke=fake_harbor(calls))
+    assert not calls
+    (native / "build.sh").write_text("exit 0")
+    with pytest.raises(ConfigError, match="Missing or symlinked"):
+        run_campaign(campaign, tmp_path / "results", ROOT(tmp_path), invoke=fake_harbor(calls))
+    for key in ("cargo", "target"):
+        (tmp_path / key).mkdir()
+    with pytest.raises(ConfigError, match="Unsafe overlay"):
+        run_campaign(campaign, tmp_path / "bad,path", ROOT(tmp_path), invoke=fake_harbor(calls))
+    assert not calls
 
 
 def test_podman_runner_provisions_harness_and_toolkit_before_harbor(tmp_path, monkeypatch):

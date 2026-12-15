@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import copy
 import json
 import re
 import shlex
@@ -14,6 +16,7 @@ from harbor.models.task.config import EnvironmentConfig
 from harbor.models.trial.paths import TrialPaths
 from pydantic import Field
 
+from fitting_room.environments.cache import TrialCaches, cache_mounts
 from fitting_room.podman_host import (
     BASE_IMAGE,
     BASE_IMAGE_NAMES,
@@ -93,7 +96,6 @@ def trial_service(
         )
         prepend_path(venv / "bin")
     if native := benchmark.get("native"):
-        bind(Path(native), "/opt/fr-native-seed")
         variables.update(
             CARGO_HOME=CARGO_HOME,
             RUSTUP_HOME=RUSTUP_HOME,
@@ -102,8 +104,6 @@ def trial_service(
         )
         prepend_path(Path(CARGO_HOME) / "bin")
         bind(Path(native) / "rustup", RUSTUP_HOME)
-        setup.append(f"mkdir -p {CARGO_HOME}")
-        setup.append(f"cp -a --reflink=auto /opt/fr-native-seed/cargo/. {CARGO_HOME}/")
         if benchmark["kind"] == "pytortch":
             if not venv_path:
                 raise StoreError("pytortch requires the canonical sd-scripts venv")
@@ -115,25 +115,10 @@ def trial_service(
                     f"uv venv --no-python-downloads --python {stage_python} stage0/.venv",
                     "stage0/.venv/bin/python stage0/isolate_python.py "
                     f"{shlex.quote(str(venv))}/lib/python*/site-packages",
-                    # Early Stage 5 snapshots predate the package. Check the copied
-                    # tree before creating target directories that would fabricate it.
-                    "if [ -e cubecl_torch ]; then "
-                    "mkdir -p cubecl_torch/native/target cubecl_torch/native/bridge/target; "
-                    "cp -a --reflink=auto /opt/fr-native-seed/target/. "
-                    "cubecl_torch/native/target/; "
-                    "cp -a --reflink=auto /opt/fr-native-seed/bridge-target/. "
-                    "cubecl_torch/native/bridge/target/; "
-                    "cubecl_torch/native/build.sh; fi",
                 ]
             )
         else:
             variables["CARGO_TARGET_DIR"] = CARGO_TARGET
-            setup.extend(
-                [
-                    f"mkdir -p {CARGO_TARGET}",
-                    f"cp -a --reflink=auto /opt/fr-native-seed/target/. {CARGO_TARGET}/",
-                ]
-            )
     for install in (options.harness_path, options.toolkit_path):
         if install is not None:
             bind(install)
@@ -238,7 +223,12 @@ class FrPodmanEnvironment(PodmanEnvironment):
                 }
             )
         overlay = trial_paths.trial_dir / f"{stem}.compose.json"
-        overlay.write_text(json.dumps({"services": {"main": service}}, indent=2) + "\n")
+        self._overlay = overlay
+        self._service = service
+        self._repo = repo
+        self._benchmark = options.repo_environments.get(repo, {})
+        self._caches: TrialCaches | None = None
+        self._started_compose = False
         self.extra_docker_compose_paths.append(overlay)
 
     @property
@@ -256,13 +246,41 @@ class FrPodmanEnvironment(PodmanEnvironment):
         with lease:
             if self._snapshot_dir is not None and not (self._snapshot_dir / "repo/.git").is_dir():
                 raise StoreError(f"Run fr task materialize for {self._snapshot_dir.parent}")
-            await super().start(force_build=False)
-            if self._setup:
-                result = await self.exec("set -eu; " + "; ".join(self._setup))
-                self.logger.debug(
-                    "Trial setup output:\n%s%s", result.stdout or "", result.stderr or ""
-                )
-                if result.return_code:
-                    command = shlex.join(self._setup)
-                    details = result.stderr or result.stdout or f"exit {result.return_code}"
-                    raise RuntimeError(f"Trial setup failed ({command}): {details}")
+            if self._started_compose or self._caches:
+                raise StoreError("Retry stop() to finish trial cleanup before restarting")
+            try:
+                await self._start_trial()
+            except BaseException as error:
+                try:
+                    await self.stop(delete=False)
+                except Exception as cleanup:
+                    error.add_note(f"Trial cleanup also failed: {cleanup}")
+                raise
+
+    async def _start_trial(self) -> None:
+        compose = {"services": {"main": copy.deepcopy(self._service)}}
+        setup = list(self._setup)
+        if seed := self._benchmark.get("native"):
+            mounts = cache_mounts(self._snapshot_dir / "repo", self._repo, self._benchmark)
+            self._caches = TrialCaches(self._overlay.parent)
+            setup[:0] = self._caches.configure(compose, Path(seed), mounts)
+            if self._benchmark["kind"] == "pytortch" and "target" in mounts:
+                setup.append("cubecl_torch/native/build.sh")
+        self._overlay.write_text(json.dumps(compose, indent=2) + "\n")
+        self._started_compose = True
+        await super().start(force_build=False)
+        if setup:
+            result = await self.exec("set -eu; " + "; ".join(setup))
+            self.logger.debug("Trial setup output:\n%s%s", result.stdout or "", result.stderr or "")
+            if result.return_code:
+                command = shlex.join(setup)
+                details = result.stderr or result.stdout or f"exit {result.return_code}"
+                raise RuntimeError(f"Trial setup failed ({command}): {details}")
+
+    async def stop(self, delete: bool) -> None:
+        if self._started_compose:
+            await super().stop(delete)
+            self._started_compose = False
+        if self._caches:
+            await asyncio.to_thread(self._caches.cleanup)
+            self._caches = None

@@ -266,7 +266,7 @@ def test_composite_trial_gets_venv_and_rust_target():
     env = service["environment"]
     assert env["VIRTUAL_ENV"] == record["venv"] and env["CARGO_TARGET_DIR"] == "/opt/fr-target"
     assert env["RUSTUP_TOOLCHAIN"] == "1.99.1" and env["CARGO_NET_OFFLINE"] == "true"
-    assert any("/opt/fr-native-seed/target/." in step for step in setup)
+    assert not setup  # Native overlays are attached under the snapshot lock at start.
 
 
 def test_gc_collects_referenced_harness_built_with_old_recipe(tmp_path, monkeypatch):

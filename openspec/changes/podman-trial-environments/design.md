@@ -76,7 +76,7 @@ Extract the pinned `pyproject.toml` and `uv.lock` into a temporary project and s
 
 Mount the environment and its interpreter read-only at their original absolute paths. Set `VIRTUAL_ENV`, `UV_PROJECT_ENVIRONMENT`, `PATH` and `UV_NO_SYNC=1`. Expose the trial source tree through a generated `.pth` and console scripts based on the canonical project metadata.
 
-For Rust, mount the warmed Cargo home, toolchain and target cache read-only. Copy Cargo home and the target cache into trial-local storage so Cargo can take locks and write build outputs. Use reflinks where supported. For pytortch, the Tracel LLVM SDK is part of the read-only seed, mounted at the same XDG data path used during warming. The compose path does not preserve `:O` (P3).
+For Rust, mount the toolchain read-only. Give each trial private Podman local overlay volumes over the canonical Cargo home and target caches with fresh upper/work directories and nocopy. Verify the mounts at startup and remove the owned volumes and scratch after teardown. Check nested target paths before Compose creates them. See [trial writes](../../../docs/trial-writes.md). For pytortch, the Tracel LLVM SDK is part of the read-only seed, mounted at the same XDG data path used during warming. The compose path does not preserve `:O` (P3).
 
 The store defaults to `~/.local/share/fitting-room/store`. Set `FR_STORE=/opt/fr-store` to use a neutral mount path. `fr doctor` checks rootless Podman and the storage paths, including the filesystem shared with the uv cache. `fr store gc` previews stale keys and unused harness versions. `--apply` waits for active campaigns to release their store locks before removing entries.
 

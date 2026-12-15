@@ -213,6 +213,16 @@ Python environment and offline Cargo tools. Snapshots that contain
 `cubecl_torch` also receive its two warmed target directories and run its native
 build. Earlier snapshots skip that build and use the same canonical tools.
 
+## Before repeating trials
+
+Follow [the write checks](trial-writes.md#before-scaling-a-task-or-benchmark)
+when introducing tasks, toolkits or environments. Run a single control
+before scaling up. Native Cargo and target caches use private overlay
+volumes over the canonical seed. The Linux store and results paths must
+support overlay mounts and use simple path names without spaces or mount
+option separators. Setup fails if those mounts cannot be verified.
+Check [cleanup instructions](trial-writes.md#what-changed) after a hard kill.
+
 ## Checking task quality
 
 ```sh

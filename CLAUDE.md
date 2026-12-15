@@ -6,6 +6,13 @@ This file provides instructions and context for AI coding agents working on this
 
 - Use Sonnet Medium agents for reviewing sections.
 
+## Benchmark disk writes
+
+Follow [the trial write checks](docs/trial-writes.md#before-scaling-a-task-or-benchmark)
+for new tasks, environments and toolkits. Check one control before repeats.
+Keep warmed state immutable and give each trial private writable caches.
+Investigate repeated setup failures or unexpected bulk writes before scaling up.
+
 ## Documentation
 
 - `CHANGELOG.md` should be updated with landed progress whenever it's handed off.

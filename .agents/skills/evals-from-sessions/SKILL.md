@@ -263,6 +263,12 @@ Keep the template `test.sh`: it always writes `/logs/verifier/reward.txt`. In
 
 ### 6. Validate the task
 
+For fitting-room, follow [the trial write checks](../../../docs/trial-writes.md#before-scaling-a-task-or-benchmark).
+Run the required nop alone first. Confirm the expected verifier failure,
+check setup logs and estimate writes across all variants before fan-out.
+Fix missing inputs or unexplained bulk copies before repeating. Preserve
+the full controls below and keep resource usage separate from scoring.
+
 Keep validation files in `<tasks-dir>/../validation/<task-name>/`, never inside the
 task. Commands are in the contract. Required evidence:
 
