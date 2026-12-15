@@ -2,6 +2,111 @@
 
 Landed progress, newest first. Planning and task status live under `openspec/changes/`.
 
+## 2026-12-14
+
+- Added the private Hermes plugin extraction task (R1-24). Qwen4
+  preserved all six plugin files and passed the three Rust probes.
+  The saved diff still needs review for changes to shared session
+  recovery and launch behavior.
+- Added the multi-output kernel design task (N9). Moving 170 unchanged
+  compiler files under `evidence/` in the trial snapshot avoids building
+  an unavailable historical dependency. Qwen4 delivered all requested
+  artifacts, but OpenSpec rejected its change for dropping an existing
+  Welford timing scenario. The reference passed strict validation.
+- Added two private trainer reviews (N18 and N21) and a documentation
+  refresh (N20). Each verifier preserves the submitted Markdown for
+  separate rubric scoring. All three accepted five reference runs and
+  an independent submission apiece. All 15 no-ops and 23 negative
+  controls failed as intended. Qwen4 delivered all three submissions
+  but read N18's dated assessment before the tests. The N20 checker
+  flagged the use of a historical patch as the reference solution.
+  Cross-family scoring remains
+  open in `fitting-room-kap.36`. GLM reviews returned quota errors.
+- Qualified two offline investigations. N10 traces generated CUDA source
+  into the structural manifest. R1-17 checks subtree split ancestry with a
+  disposable local fork and a fresh clone. Both passed local Qwen4 smoke
+  runs and all 11 quality criteria. The separate GLM review for R1-17
+  returned a quota error.
+- Excluded N16 from benchmark qualification. Three alternative reporting
+  formats still caused false negatives after the final verifier revision.
+- Added an offline hcom upstream triage task (R1-3). It pins the
+  77-commit comparison, distinguishes all 61 overlapping commits from
+  the 25 with heavy overlap, and checks three behavior comparisons.
+  The reference, independent solver and local Qwen4 passed. All five
+  no-ops and 13 deliberately flawed submissions scored zero.
+- Qualified the private quiet-follow task (R1-21, 1.0.3). The verifier
+  checks the heartbeat interval and preserves real event timestamps while
+  allowing an empty timestamp before the first event. The final Qwen4
+  submission passed 7 of 12 checks. A separate installed hcom 0.7.31
+  defect involving pending messages is tracked in hcom as `hcom-zsc`.
+- Local Qwen4 passed the private Stage 5 investigation (N8, 22/22)
+  and optimizer startup investigation (N4, 21/21).
+
+## 2026-12-13
+
+- Added private tasks for hcom quiet event streams (R1-21), Stage 5 plan
+  selection (N8) and free-threaded optimizer startup (N4). Each passed
+  five reference runs and an independent solver. All no-ops and 21
+  deliberately flawed solutions scored zero on the revised checks.
+
+- Fixed trial setup for pytortch-backend-experiments snapshots that predate
+  `cubecl_torch`. They skip the two package-specific cache copies and native
+  build. Snapshots with the package still propagate build failures.
+
+## 2026-12-11
+
+- Classify terminal OMP Z.AI quota exits as infrastructure errors, including
+  when reading older trials with a generic Harbor exception.
+- Corrected the N16 verifier's corpus, match-storage, and paused-lookup
+  fixtures. Five reference trials, five no-op trials, three alternatives,
+  and 16 near misses produced their expected outcomes.
+- Completed a clean N7 smoke with OpenCode and Qwen4. The verifier
+  passed 35 of 50 checks and recorded missing binding fields and codec
+  validation.
+- Added `local_port` to attach benchmark runs to an existing localhost model
+  server. Codex and OpenCode both passed the bd and OpenSpec toolkit smoke
+  using Qwen4 on the existing llama-swap port.
+- Fixed Codex fork handling in session and review mining. Re-matched the
+  selected task sources and corrected four start commits.
+- Extended `fr reviews` to capture completed Oh My Pi task reviews from
+  their wait results and link them to the work that followed.
+- Extended `fr env check` to compare Cargo lockfiles in the canonical and
+  historical snapshots for Rust and composite environments.
+- Confirmed R1-13 and R1-23 on the canonical sd-scripts environment. Each
+  passed five oracle runs and rejected five no-op runs.
+- Reported agent timeouts separately from verifier outcomes in campaign
+  summaries.
+
+## 2026-12-03
+
+- Qualified the private R1-13 metadata resource-view benchmark on the
+  reconstructed historical snapshot. All five oracle runs passed, the
+  no-op and 12 near misses scored zero, and an independent implementation
+  passed. The clean GLM smoke exposed cross-run evidence and revision
+  ordering errors.
+- Qualified the private N6 live-worker benchmark. Five reference trials
+  passed, five no-op trials scored zero, an independent implementation
+  passed, and eight near misses scored zero. The GLM smoke completed with
+  24 of 30 checks and exposed cancellation and evaluation-view failures.
+- Qualified the private N5 execution-conformance benchmark. The verifier
+  accepts the two report layouts allowed by the instruction. Five oracle
+  trials passed, five no-op trials scored zero, nine near misses scored
+  zero, and both independent implementations passed. The final GLM smoke
+  passed 81 checks, including the agent's regression tests.
+- Authored the private N19 sd-scripts coding benchmark for ordered SSA
+  availability and binding authority during xDSL preparation. On the canonical
+  environment, five oracle trials passed, five no-op trials scored zero, an
+  independent solution passed, and seven near misses scored zero. The leak
+  probe and task quality checks passed. The final GLM smoke finished cleanly
+  with 28 of 30 checks. The report records both model errors and the two earlier
+  verifier corrections.
+- Recorded the first clean R1-28 smoke after quota reset. It finished in 2m46s.
+  Six of seven checks passed, and the report records the quoted-value parsing
+  error that caused reward zero.
+- Matched the selected N5 and N6 tasks to their original forked Codex requests
+  and sd-scripts commits. The corrected references are recorded on
+  `fitting-room-0xy`.
+
 ## 2026-11-26
 
 - Authored the private R1-28 catalog credential-loading task and recorded the
