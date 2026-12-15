@@ -13,6 +13,13 @@ Every trial SHALL have a correctness score from the task's verifier: pass/fail f
 - **WHEN** a coding trial ends and the verifier's checks all pass
 - **THEN** correctness is recorded as pass, along with the per-check results
 
+### Requirement: Agent limits reported separately
+Trial scores and reports SHALL record agent wall-clock timeouts and turn-limit hits separately from verifier correctness.
+
+#### Scenario: Verifier passes after agent timeout
+- **WHEN** the agent times out and the verifier awards full credit
+- **THEN** the score records both a pass and an agent timeout
+
 ### Requirement: Measured efficiency dimensions
 Every trial SHALL record, from logs alone: input, output, cached and reasoning tokens; cost; wall time; number of model turns; number of tool calls by tool; failed tool calls; repeated identical tool calls; and whether the agent ran the repo's tests before finishing.
 

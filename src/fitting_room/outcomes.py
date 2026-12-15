@@ -31,6 +31,10 @@ class Outcome:
     exception_type: str | None = None
     exception_message: str | None = None
 
+    @property
+    def agent_timed_out(self) -> bool:
+        return self.exception_type == "AgentTimeoutError"
+
 
 def _reward(result: dict) -> float | None:
     rewards = ((result.get("verifier_result") or {}).get("rewards")) or {}
@@ -66,7 +70,24 @@ def classify(result: dict) -> Outcome:
 
 
 def classify_trial_dir(trial_dir: Path) -> Outcome:
-    return classify(json.loads((trial_dir / "result.json").read_text()))
+    result = json.loads((trial_dir / "result.json").read_text())
+    outcome = classify(result)
+    if (
+        (result.get("agent_info") or {}).get("name") == "omp"
+        and outcome.exception_type in {"NonZeroAgentExitCodeError", "NetworkConnectionError"}
+    ):
+        # Older Harbor results can carry a generic exception for this provider error.
+        from fitting_room.adapters.omp import ZAI_QUOTA_MESSAGE, ended_at_zai_quota
+
+        try:
+            with (trial_dir / "agent/pi.txt").open(encoding="utf-8", errors="replace") as log:
+                if ended_at_zai_quota(log):
+                    return Outcome(
+                        Status.INFRA_ERROR, None, "ApiUsageLimitError", ZAI_QUOTA_MESSAGE
+                    )
+        except OSError:
+            pass
+    return outcome
 
 
 @dataclass(frozen=True)
@@ -74,6 +95,7 @@ class Tally:
     passed: int
     failed: int
     infra_errors: int
+    agent_timeouts: int = 0
 
     @property
     def scored(self) -> int:
@@ -90,4 +112,5 @@ def tally(outcomes: list[Outcome]) -> Tally:
         passed=sum(o.status is Status.PASS for o in outcomes),
         failed=sum(o.status is Status.FAIL for o in outcomes),
         infra_errors=sum(o.status is Status.INFRA_ERROR for o in outcomes),
+        agent_timeouts=sum(o.agent_timed_out for o in outcomes),
     )

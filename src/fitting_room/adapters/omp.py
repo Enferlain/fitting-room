@@ -15,13 +15,44 @@ Pi trajectory and usage parsing is reused unchanged. Differences handled here:
 
 from __future__ import annotations
 
+import json
 import shlex
+from collections.abc import Iterable
 from typing import Any
 
+from harbor.agents.installed.base import ApiUsageLimitError, NonZeroAgentExitCodeError
 from harbor.agents.installed.pi import _REMOTE_PI_MCP_ADAPTER_EXTENSION, Pi
-from harbor.environments.base import BaseEnvironment
+from harbor.environments.base import BaseEnvironment, ExecResult
 
 from fitting_room.adapters.pinned import PinnedInstall
+
+ZAI_QUOTA_MESSAGE = "Oh My Pi: Z.AI usage quota exhausted (HTTP 429, code 1308)"
+
+
+def ended_at_zai_quota(lines: Iterable[str]) -> bool:
+    """Identify quota exhaustion on the last completed assistant event."""
+    last_message: dict = {}
+    for line in lines:
+        if '"message_end"' not in line:
+            continue
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(event, dict) or event.get("type") != "message_end":
+            continue
+        message = event.get("message")
+        if isinstance(message, dict) and message.get("role") == "assistant":
+            last_message = message
+    error = last_message.get("errorMessage")
+    # OMP 18.12.6 renders the HTTP status first and the Z.AI error code last.
+    return (
+        last_message.get("provider") == "zai"
+        and last_message.get("stopReason") == "error"
+        and isinstance(error, str)
+        and error.startswith("429 ")
+        and error.rstrip().endswith("(type=1308)")
+    )
 
 
 class OhMyPi(PinnedInstall, Pi):
@@ -37,6 +68,13 @@ class OhMyPi(PinnedInstall, Pi):
     def parse_version(self, stdout: str) -> str:
         # `omp --version` prints e.g. "omp/18.12.6"
         return stdout.strip().splitlines()[-1].strip().removeprefix("omp/")
+
+    def _classify_exec_error(self, command: str, result: ExecResult) -> NonZeroAgentExitCodeError:
+        if "omp --print --mode json " in command and ended_at_zai_quota(
+            (result.stdout or "").splitlines()
+        ):
+            return ApiUsageLimitError(ZAI_QUOTA_MESSAGE)
+        return super()._classify_exec_error(command, result)
 
     def _build_mcp_config(self) -> dict[str, Any]:
         """omp's native mcp.json: {"mcpServers": {name: {type, command, args | url}}}."""

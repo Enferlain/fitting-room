@@ -129,7 +129,13 @@ results/<campaign>/<YYYYmmdd-HHMMSS>/
 Each trial is **pass**, **fail** or **infrastructure error**:
 
 - An exception that leaves no valid reward (sandbox start, endpoint unreachable, auth, rate limit and similar) is an infrastructure error. It is excluded from pass rate and counted separately.
-- Agent timeouts, context-window overflows and non-zero agent exits are model failures: the verifier still grades the final state.
+- For OMP Z.AI quota exits (HTTP 429, code 1308), campaign summaries use
+  the terminal provider error in the native agent log. This also applies
+  when reading an older trial that recorded a generic process or network error.
+- For agent timeouts, context-window overflows and non-zero agent exits, the
+  verifier can still grade the final state. The campaign summary separately
+  counts agent timeouts. A trial whose verifier awards full credit can
+  contribute to both the pass count and the timeout count.
 - Exception types Harbor does not recognise are treated as infrastructure errors, so an adapter bug is never scored as a model failure.
 - A trial with no reward at all is an infrastructure error.
 

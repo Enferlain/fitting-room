@@ -47,7 +47,8 @@ def run(
         rate = "n/a" if t.pass_rate is None else f"{t.pass_rate:.0%}"
         typer.echo(
             f"{job.run.name}: {t.passed} passed, {t.failed} failed, "
-            f"{t.infra_errors} infrastructure errors (pass rate {rate}) -> {job.job_dir}"
+            f"{t.infra_errors} infrastructure errors (pass rate {rate}), "
+            f"{t.agent_timeouts} agent timeouts -> {job.job_dir}"
         )
     if any(j.returncode != 0 for j in jobs):
         raise typer.Exit(1)
