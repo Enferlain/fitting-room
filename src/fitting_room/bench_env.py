@@ -24,7 +24,6 @@ from fitting_room.store import (
 )
 from fitting_room.tasks.materialize import (
     REPO_CONFIGS,
-    MaterializeError,
     _git,
     repo_path,
     task_source,
@@ -215,33 +214,82 @@ def _versions(lock: str) -> dict[str, set[str]]:
     return versions
 
 
+def _lock_changes(canonical: str | None, historical: str | None) -> dict:
+    current = _versions(canonical) if canonical is not None else {}
+    old = _versions(historical) if historical is not None else {}
+    status = None
+    if historical is not None:
+        status = "identical" if historical == canonical else "different"
+    return {
+        "historical_lock": status,
+        "packages": {
+            name: {
+                "historical": sorted(old.get(name, ())),
+                "canonical": sorted(current.get(name, ())),
+            }
+            for name in sorted(current.keys() | old.keys())
+            if old.get(name) != current.get(name)
+        },
+    }
+
+
+def _read_lock(src: Path, commit: str, path: str) -> str | None:
+    if not _git(src, "--literal-pathspecs", "ls-tree", commit, "--", path):
+        return None
+    return str(_git(src, "show", f"{commit}:{path}"))
+
+
+def _python_lock_check(src: Path, commit: str, inputs: PythonInputs) -> dict:
+    lock = _read_lock(src, commit, "uv.lock")
+    if lock is None:
+        return {"key": inputs.key, "historical_lock": None}
+    return {
+        "key": inputs.key,
+        "canonical_python": inputs.python,
+        "historical_requires_python": tomllib.loads(lock).get("requires-python"),
+        **_lock_changes(inputs.lock, lock),
+    }
+
+
+def _cargo_lock_check(src: Path, canonical: str, historical: str, manifest: str) -> dict:
+    path = Path(manifest).with_name("Cargo.lock").as_posix()
+    current = _read_lock(src, canonical, path)
+    return {
+        "path": path,
+        "canonical_lock_present": current is not None,
+        **_lock_changes(current, _read_lock(src, historical, path)),
+    }
+
+
 def check_task(task: Path, configs: Path = REPO_CONFIGS) -> dict:
+    from fitting_room.bench_native import PYTORTCH_MANIFESTS, rust_manifests
+
     repo, commit = task_source(task)
     config = benchmark_config(repo, configs)
-    if config.get("kind", "python") not in ("python", "python+rust"):
-        raise StoreError(f"{repo}: fr env check compares uv locks for Python benchmark configs")
-    inputs = python_inputs(repo, configs)
     src = repo_path(repo)
     if not re.fullmatch(r"[a-fA-F0-9]{7,40}", commit):
         raise StoreError(f"{task}: expected a Git commit ID")
     _git(src, "rev-parse", "--verify", f"{commit}^{{commit}}")
-    try:
-        lock = str(_git(src, "show", f"{commit}:uv.lock"))
-    except MaterializeError:
-        return {"repo": repo, "key": inputs.key, "historical_lock": None}
-    canonical, historical = _versions(inputs.lock), _versions(lock)
-    return {
-        "repo": repo,
-        "key": inputs.key,
-        "historical_lock": "identical" if lock == inputs.lock else "different",
-        "canonical_python": inputs.python,
-        "historical_requires_python": tomllib.loads(lock).get("requires-python"),
-        "packages": {
-            name: {
-                "historical": sorted(historical.get(name, ())),
-                "canonical": sorted(canonical.get(name, ())),
-            }
-            for name in sorted(canonical.keys() | historical.keys())
-            if historical.get(name) != canonical.get(name)
-        },
+    result: dict = {"repo": repo}
+    kind = config.get("kind", "python")
+    if kind in ("python", "python+rust"):
+        result.update(_python_lock_check(src, commit, python_inputs(repo, configs)))
+    if kind == "python":
+        return result
+    if kind == "python+rust":
+        manifests = rust_manifests(repo, config)
+    elif kind == "rust":
+        manifests = ("Cargo.toml",)
+    elif kind == "pytortch":
+        manifests = PYTORTCH_MANIFESTS
+    else:
+        raise StoreError(f"{repo}: invalid [benchmark] kind {kind!r}")
+
+    canonical = config.get("commit")
+    if not isinstance(canonical, str) or not re.fullmatch(r"[a-f0-9]{40}", canonical):
+        raise StoreError(f"{repo}: [benchmark] commit must be a full Git commit ID")
+    _git(src, "rev-parse", "--verify", f"{canonical}^{{commit}}")
+    result["cargo_locks"] = {
+        manifest: _cargo_lock_check(src, canonical, commit, manifest) for manifest in manifests
     }
+    return result

@@ -165,7 +165,9 @@ uv run fr harness ensure <name> <version>
 uv run fr store gc
 ```
 
-`fr env check` reports historical lock differences. `fr store gc` previews unused
+`fr env check` compares the task's historical locks against the canonical commit.
+It reports package version changes in `uv.lock` and in `Cargo.lock` beside each
+warmed Rust manifest. `fr store gc` previews unused
 environments, harnesses and toolkits. Add `--apply` to remove the listed entries.
 
 ## Materializing a task's repo snapshot
@@ -194,6 +196,11 @@ repo-relative paths). pytortch-backend-experiments drops its generated stage art
 (17,789 of 21,448 files at `0ad1b254`), which flood git, ripgrep and codebase-memory. A
 task that needs some of them lists them under `[metadata] snapshot_include`; both are
 recorded in `environment/.materialized.json`.
+
+For pytortch-backend-experiments, trials always prepare the isolated Stage 0
+Python environment and offline Cargo tools. Snapshots that contain
+`cubecl_torch` also receive its two warmed target directories and run its native
+build. Earlier snapshots skip that build and use the same canonical tools.
 
 ## Checking task quality
 

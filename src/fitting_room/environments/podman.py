@@ -115,11 +115,15 @@ def trial_service(
                     f"uv venv --no-python-downloads --python {stage_python} stage0/.venv",
                     "stage0/.venv/bin/python stage0/isolate_python.py "
                     f"{shlex.quote(str(venv))}/lib/python*/site-packages",
-                    "mkdir -p cubecl_torch/native/target cubecl_torch/native/bridge/target",
-                    "cp -a --reflink=auto /opt/fr-native-seed/target/. cubecl_torch/native/target/",
+                    # Early Stage 5 snapshots predate the package. Check the copied
+                    # tree before creating target directories that would fabricate it.
+                    "if [ -e cubecl_torch ]; then "
+                    "mkdir -p cubecl_torch/native/target cubecl_torch/native/bridge/target; "
+                    "cp -a --reflink=auto /opt/fr-native-seed/target/. "
+                    "cubecl_torch/native/target/; "
                     "cp -a --reflink=auto /opt/fr-native-seed/bridge-target/. "
-                    "cubecl_torch/native/bridge/target/",
-                    "cubecl_torch/native/build.sh",
+                    "cubecl_torch/native/bridge/target/; "
+                    "cubecl_torch/native/build.sh; fi",
                 ]
             )
         else:

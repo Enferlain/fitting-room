@@ -479,7 +479,52 @@ def test_pytortch_uses_read_only_llvm_seed_at_warmed_path(tmp_path):
         and mount["read_only"]
         for mount in service["volumes"]
     )
-    assert setup[-1] == "cubecl_torch/native/build.sh"
+    assert any("stage0/isolate_python.py" in command for command in setup)
+    assert "cubecl_torch/native/build.sh" in setup[-1]
+
+
+@pytest.mark.parametrize("build_exit", [None, 0, 7])
+def test_pytortch_only_builds_an_existing_package(tmp_path, build_exit):
+    import subprocess
+
+    from fitting_room.environments.podman import FrPodmanOptions, trial_service
+
+    seed = tmp_path / "seed"
+    for name in ("target", "bridge-target"):
+        (seed / name).mkdir(parents=True)
+        (seed / name / "marker").touch()
+    _, setup = trial_service(
+        tmp_path,
+        "pytortch-backend-experiments",
+        {
+            "kind": "pytortch",
+            "rust": "1.99.1",
+            "native": str(seed),
+            "venv": str(tmp_path / "venv"),
+            "python": str(tmp_path / "bin/python"),
+        },
+        FrPodmanOptions(),
+        0,
+    )
+    native = tmp_path / "cubecl_torch/native"
+    if build_exit is not None:
+        native.mkdir(parents=True)
+        build = native / "build.sh"
+        build.write_text(f"#!/bin/sh\ntouch built\nexit {build_exit}\n")
+        build.chmod(0o755)
+    command = "; ".join(step for step in setup if "cubecl_torch" in step)
+    assert command
+    result = subprocess.run(
+        ["bash", "-ec", command.replace("/opt/fr-native-seed", "./seed")], cwd=tmp_path
+    )
+    if build_exit is None:
+        assert result.returncode == 0
+        assert not native.parent.exists()
+    else:
+        assert result.returncode == build_exit
+        assert (tmp_path / "built").is_file()
+        assert (native / "target/marker").is_file()
+        assert (native / "bridge/target/marker").is_file()
 
 
 def test_podman_runner_provisions_harness_and_toolkit_before_harbor(tmp_path, monkeypatch):

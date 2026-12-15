@@ -30,6 +30,7 @@ RUSTUP_URL = "https://sh.rustup.rs"
 #: 2: the repo's own workspace crates are removed from warmed targets (they were built
 #: from the canonical commit, newer than most task snapshots, and must not leak into them).
 RECIPE = 2
+PYTORTCH_MANIFESTS = ("cubecl_torch/native/Cargo.toml", "cubecl_torch/native/bridge/Cargo.toml")
 #: Shell helper run after warming: drop every workspace member's artifacts so only
 #: dependencies (crates.io, vendored path deps outside the workspace) stay warm.
 CLEAN_OWN = r"""
@@ -173,8 +174,7 @@ def _warm(repo: str, config: dict, dest: Path, configs: Path, python: Path | Non
             " commit -qm benchmark\n"
             "cubecl_torch/native/build.sh\n"
             + CLEAN_OWN
-            + "clean_own cubecl_torch/native/Cargo.toml\n"
-            "clean_own cubecl_torch/native/bridge/Cargo.toml"
+            + "\n".join(f"clean_own {shlex.quote(m)}" for m in PYTORTCH_MANIFESTS)
         )
     for name in ("cargo", "rustup", "target", "bridge-target"):
         (dest / name).mkdir()

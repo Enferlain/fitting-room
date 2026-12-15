@@ -26,11 +26,23 @@ def benchmark(tmp_path, monkeypatch):
 
     git("init", "-q")
     (repo / "pyproject.toml").write_text('[project]\nname = "example"\nversion = "1"\n')
+    (repo / "native").mkdir()
+    (repo / "cubecl_torch/native/bridge").mkdir(parents=True)
 
     def commit(version):
         (repo / "uv.lock").write_text(
             f'requires-python = ">=3.12"\n[[package]]\nname = "p"\nversion = "{version}"\n'
         )
+        (repo / "Cargo.lock").write_text(f'[[package]]\nname = "crate"\nversion = "{version}"\n')
+        (repo / "cubecl_torch/native/Cargo.lock").write_text(
+            f'[[package]]\nname = "cube"\nversion = "{version}"\n'
+        )
+        bridge = repo / "cubecl_torch/native/bridge/Cargo.lock"
+        if version == "2":
+            (repo / "native/Cargo.lock").write_text('[[package]]\nname = "new"\nversion = "2"\n')
+            bridge.unlink()
+        else:
+            bridge.write_text('[[package]]\nname = "bridge"\nversion = "1"\n')
         git("add", ".")
         git("-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", version)
         return git("rev-parse", "HEAD")
@@ -60,6 +72,52 @@ def test_historical_lock_and_old_env_selector_are_diagnostic_only(tmp_path, benc
     identical = check_task(task, configs)
     assert identical["historical_lock"] == "identical" and identical["key"] == result["key"]
     assert not store.exists()
+
+
+@pytest.mark.parametrize("kind", ["rust", "python+rust"])
+def test_env_check_reports_historical_cargo_versions(tmp_path, benchmark, kind):
+    configs, history, canonical = benchmark
+    task = tmp_path / "task"
+    task.mkdir()
+    (task / "task.toml").write_text(
+        f'[metadata]\nrepo = "example"\nstart_commit = "{history}"\n'
+    )
+    (configs / "example.toml").write_text(
+        f'[benchmark]\nkind = "{kind}"\ncommit = "{canonical}"\npython = "3.14.5t"\n'
+        'rust = "1.99.1"\nrust_manifests = ["Cargo.toml", "native/Cargo.toml"]\n'
+    )
+    result = check_task(task, configs)
+    assert result["cargo_locks"]["Cargo.toml"] == {
+        "path": "Cargo.lock",
+        "canonical_lock_present": True,
+        "historical_lock": "different",
+        "packages": {"crate": {"historical": ["1"], "canonical": ["2"]}},
+    }
+    if kind == "python+rust":
+        assert result["cargo_locks"]["native/Cargo.toml"] == {
+            "path": "native/Cargo.lock",
+            "canonical_lock_present": True,
+            "historical_lock": None,
+            "packages": {"new": {"historical": [], "canonical": ["2"]}},
+        }
+        assert result["packages"] == {"p": {"historical": ["1"], "canonical": ["2"]}}
+    else:
+        assert "packages" not in result
+
+
+def test_env_check_pytortch_reports_both_locks_without_python_checkout(tmp_path, benchmark):
+    configs, history, canonical = benchmark
+    (tmp_path / "task.toml").write_text(
+        f'[metadata]\nrepo = "example"\nstart_commit = "{history}"\n'
+    )
+    (configs / "example.toml").write_text(f'[benchmark]\nkind = "pytortch"\ncommit = "{canonical}"\n')
+    locks = check_task(tmp_path, configs)["cargo_locks"]
+    native = locks["cubecl_torch/native/Cargo.toml"]
+    assert native["canonical_lock_present"]
+    assert native["packages"] == {"cube": {"historical": ["1"], "canonical": ["2"]}}
+    bridge = locks["cubecl_torch/native/bridge/Cargo.toml"]
+    assert not bridge["canonical_lock_present"]
+    assert bridge["packages"] == {"bridge": {"historical": ["1"], "canonical": []}}
 
 
 def test_store_rejects_windows_paths_and_symlinks(tmp_path, monkeypatch):
