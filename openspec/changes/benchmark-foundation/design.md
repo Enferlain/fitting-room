@@ -105,13 +105,13 @@ Copy upstream `4e85a197` into `.agents/skills/evals-from-sessions/` (symlinked f
 ### D13. Toolkits: separate from arms, declared per item
 A toolkit varies independently of the arm, so "same persona, with and without tools" and "tools announced versus only present" are both expressible. `configs/toolkits/<name>/toolkit.toml` lists items, each with:
 - **kind:** `cli`, `mcp`, `skill` or `hook`;
-- **install step:** run when the image is built, e.g. installing `bd` and `openspec`, or installing codebase-memory and indexing `/app` so the graph matches the snapshot;
+- **store pins:** provisions tools such as `bd` and `openspec` once for read-only mounting into trials;
 - **runtime setup:** e.g. `bd init` in the repo;
 - **announce text:** optional, e.g. a beads/OpenSpec instruction section, added through the arm mechanism only when `announce = true`;
 - **usage matchers:** MCP server name, skill name, or shell binary prefix such as `bd ` or `openspec `;
 - **checks:** optional, e.g. a beads issue was created and closed, or `openspec validate` was run.
 
-Adapters register MCP servers and skills in the harness's own config inside the clean harness home. A configuration whose toolkit has an item the harness can't support is refused (spec: harness-adapters). Only `none` and one `dev-stack` toolkit (bd, openspec, codebase-memory MCP, the repo's skills) are required in this change. Toolkit setup that writes into the repo (such as `.beads/`) happens before the agent starts and is excluded from the agent's diff when scope is judged.
+Adapters register MCP servers and skills in the harness's own config inside the clean harness home. A configuration whose toolkit has an item the harness can't support is refused (spec: harness-adapters). The built-in toolkits are `none` and `dev-stack`, which provides bd and OpenSpec. Additional toolkits can declare MCP servers and skills. Toolkit setup that writes into the repo (such as `.beads/`) happens before the agent starts and is excluded from the agent's diff when scope is judged.
 
 ## Risks / Trade-offs
 

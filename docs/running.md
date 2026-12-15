@@ -40,7 +40,8 @@ toolkit = "none"               # optional, default "none": configs/toolkits/<too
 Rejected before any trial starts:
 
 - missing `harness_version`, `model` or `effort` (for real harnesses);
-- a `local/...` model without `serving_profile`, or a `serving_profile` on a hosted model;
+- a `local/...` model without exactly one of `serving_profile` and `local_port`,
+  or either setting on a hosted model;
 - an `arm`, `toolkit` or `serving_profile` with no matching directory or file;
 - an unknown harness or an unknown field (typos are errors, not ignored);
 - a harness whose adapter is not implemented yet.
@@ -54,7 +55,11 @@ The provider is the part of `model` before the slash. Benchmarked models are GLM
 | Provider | Example `model` | How it connects |
 |---|---|---|
 | `zai` | `zai/glm-5.3`, `zai/glm-5.3-flash` | The harness uses Z.AI's Messages or OpenAI-compatible coding endpoint. Agent Vault substitutes the real key for `av-managed-key` in flight. `fr run` mounts Agent Vault's public CA into the sandbox. Agent Vault must be unlocked. |
-| `local` | `local/qwen3.5-9b` | The serving profile's endpoint at `host.containers.internal:18080` with a placeholder key. Start it first with `uv run fr serve up <profile>`; `fr run` refuses local runs when it is down. |
+| `local` | `local/strata/qwen4` | A host-loopback endpoint reached through `host.containers.internal` with a placeholder key. Set `local_port` to attach to an existing server, or set `serving_profile` and start it with `uv run fr serve up <profile>` on port 18080. |
+
+`smoke-toolkit-qwen4` runs Codex and OpenCode on the bd and OpenSpec
+smoke task. It expects an existing server on port 8080 advertising
+`strata/qwen4` and supporting Responses and Chat Completions.
 
 Only harness × provider pairs that have passed a smoke run are accepted (see `docs/harnesses.md`); others are refused before anything starts. Currently, Claude Code and Oh My Pi use z.ai, Codex and OpenCode use the local endpoint, and Hermes supports both.
 

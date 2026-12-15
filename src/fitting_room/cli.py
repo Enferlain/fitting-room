@@ -4,7 +4,7 @@ from pathlib import Path
 
 import typer
 
-from fitting_room.config import ConfigError, ConfigRoot, load_campaign
+from fitting_room.config import DEFAULT_LOCAL_LISTEN, ConfigError, ConfigRoot, load_campaign
 
 app = typer.Typer(
     help="fitting-room: benchmark models x harnesses on your own repo work.",
@@ -359,7 +359,7 @@ app.add_typer(serve_app, name="serve")
 def serve_up_cmd(
     profile: str,
     repo_root: Path = typer.Option(Path("."), help="fitting-room repo root"),
-    listen: str = typer.Option("127.0.0.1:18080", help="host:port for llama-swap"),
+    listen: str = typer.Option(DEFAULT_LOCAL_LISTEN, help="host:port for llama-swap"),
 ) -> None:
     """Launch configs/serving/<profile>.yaml on its own port."""
     from fitting_room.serving.launcher import serve_up

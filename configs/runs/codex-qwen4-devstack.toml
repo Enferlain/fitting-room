@@ -1,0 +1,6 @@
+harness = "codex"
+harness_version = "0.163.0"
+model = "local/strata/qwen4"
+effort = "medium"
+local_port = 8080
+toolkit = "dev-stack"

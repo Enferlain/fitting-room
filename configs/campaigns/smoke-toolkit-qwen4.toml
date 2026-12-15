@@ -1,0 +1,6 @@
+# Attaches to an already-running local Qwen4 endpoint.
+runs = ["codex-qwen4-devstack", "oc-qwen4-devstack"]
+repeats = 1
+
+[tasks]
+include = ["spikes/toolkit-check"]

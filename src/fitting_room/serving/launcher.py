@@ -18,7 +18,8 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
-DEFAULT_LISTEN = "127.0.0.1:18080"
+from fitting_room.config import DEFAULT_LOCAL_LISTEN
+
 LLAMA_SWAP_EXE = "llama-swap.exe"
 #: PowerShell expression for the executable: FR_LLAMA_SWAP_EXE (a Windows path) if set,
 #: else whatever PATH finds, else the WinGet links folder. PowerShell started from WSL
@@ -73,7 +74,7 @@ def endpoint_up(listen: str, timeout: float = 2.0) -> bool:
 
 
 def serve_up(
-    profile: str, config_root: Path, work_dir: Path, listen: str = DEFAULT_LISTEN
+    profile: str, config_root: Path, work_dir: Path, listen: str = DEFAULT_LOCAL_LISTEN
 ) -> ServeState:
     cfg = config_root / "serving" / f"{profile}.yaml"
     if not cfg.is_file():
@@ -123,7 +124,7 @@ def find_windows_pid(win_cfg: str) -> int | None:
     return None
 
 
-def adopt(profile: str, config_root: Path, work_dir: Path, listen: str = DEFAULT_LISTEN):
+def adopt(profile: str, config_root: Path, work_dir: Path, listen: str = DEFAULT_LOCAL_LISTEN):
     """Record state for a profile that is running but has no state file."""
     cfg = config_root / "serving" / f"{profile}.yaml"
     pid = find_windows_pid(_windows_path(cfg))

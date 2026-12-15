@@ -25,6 +25,8 @@ TEST_HARNESSES = ("oracle", "nop")
 HARNESSES = REAL_HARNESSES + TEST_HARNESSES
 
 LOCAL_PROVIDER = "local"
+DEFAULT_LOCAL_PORT = 18080
+DEFAULT_LOCAL_LISTEN = f"127.0.0.1:{DEFAULT_LOCAL_PORT}"
 
 
 class ConfigError(Exception):
@@ -75,6 +77,7 @@ class RunConfig(BaseModel):
     arm: str = "stock"
     toolkit: str = "none"
     serving_profile: str | None = None
+    local_port: int | None = Field(default=None, ge=1, le=65535, strict=True)
 
     @property
     def is_test_harness(self) -> bool:
@@ -88,6 +91,15 @@ class RunConfig(BaseModel):
     def is_local(self) -> bool:
         return self.provider == LOCAL_PROVIDER
 
+    @property
+    def local_listen(self) -> str:
+        return f"127.0.0.1:{self.local_port or DEFAULT_LOCAL_PORT}"
+
+    @property
+    def local_base_url(self) -> str:
+        port = self.local_port or DEFAULT_LOCAL_PORT
+        return f"http://host.containers.internal:{port}/v1"
+
     @model_validator(mode="after")
     def _check_required(self) -> RunConfig:
         problems = []
@@ -97,10 +109,14 @@ class RunConfig(BaseModel):
                     problems.append(f"missing required field '{fld}'")
             if self.model and "/" not in self.model:
                 problems.append(f"model '{self.model}' must look like '<provider>/<model id>'")
-        if self.is_local and not self.serving_profile:
-            problems.append("local model requires 'serving_profile'")
+        if self.is_local and not self.serving_profile and self.local_port is None:
+            problems.append("local model requires 'serving_profile' or 'local_port'")
         if self.serving_profile and not self.is_local:
             problems.append("'serving_profile' is only valid with a 'local/...' model")
+        if self.local_port is not None and not self.is_local:
+            problems.append("'local_port' is only valid with a 'local/...' model")
+        if self.local_port is not None and self.serving_profile:
+            problems.append("choose either 'serving_profile' or 'local_port'")
         if problems:
             raise ValueError("; ".join(problems))
         return self

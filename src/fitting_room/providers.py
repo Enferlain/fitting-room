@@ -44,7 +44,6 @@ PROVIDERS: dict[str, Provider] = {
     ),
     "local": Provider(
         name="local",
-        openai_base_url="http://host.containers.internal:18080/v1",
         # llama.cpp ignores the key; Hermes rejects "placeholder" but documents this one.
         placeholder_key="no-key-required",
         allowed_hosts=("host.containers.internal",),

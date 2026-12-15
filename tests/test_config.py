@@ -64,6 +64,22 @@ def test_local_model_with_existing_serving_profile_accepted(repo):
     assert run.is_local and run.serving_profile == "qwen-3090"
 
 
+def test_local_model_can_attach_to_an_existing_port(repo):
+    write_run(repo, "r", GOOD.replace("openai/m1", "local/strata/qwen4") + "local_port = 8080\n")
+    run = load_run("r", root(repo))
+    assert run.local_listen == "127.0.0.1:8080"
+    assert run.local_base_url == "http://host.containers.internal:8080/v1"
+
+
+def test_local_port_cannot_override_a_managed_profile(repo):
+    write_run(
+        repo,
+        "r",
+        GOOD.replace("openai/m1", "local/qwen") + 'serving_profile = "qwen-3090"\nlocal_port = 8080\n',
+    )
+    assert "choose either" in problems_for(repo, "r")
+
+
 def test_unknown_serving_profile_rejected(repo):
     write_run(repo, "r", GOOD.replace("openai/m1", "local/qwen") + 'serving_profile = "nope"\n')
     assert "unknown serving profile 'nope'" in problems_for(repo, "r")

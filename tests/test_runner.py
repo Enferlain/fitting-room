@@ -199,7 +199,14 @@ def test_claude_code_glm_mapping_uses_placeholder_and_ca_overlay(tmp_path, monke
     assert (tmp_path / "work/certs/ca-bundle.crt").read_text().count("AV") == 1
 
 
-def test_local_run_refused_when_endpoint_down(tmp_path):
+@pytest.mark.parametrize(
+    ("connection", "listen", "hint"),
+    [
+        ({"serving_profile": "p"}, "127.0.0.1:18080", "fr serve up p"),
+        ({"local_port": 8080}, "127.0.0.1:8080", "start your local model server"),
+    ],
+)
+def test_local_run_refused_when_endpoint_down(tmp_path, connection, listen, hint):
     (tmp_path / "configs/serving").mkdir(parents=True)
     run = RunConfig(
         name="oc-local",
@@ -207,9 +214,15 @@ def test_local_run_refused_when_endpoint_down(tmp_path):
         harness_version="2.2.6",
         model="local/qwen3.5-9b",
         effort="medium",
-        serving_profile="p",
+        **connection,
     )
     calls: list[dict] = []
+    probes: list[str] = []
+
+    def endpoint_down(address: str) -> bool:
+        probes.append(address)
+        return False
+
     with pytest.raises(ConfigError) as exc:
         run_campaign(
             make_campaign(tmp_path, [run]),
@@ -217,9 +230,10 @@ def test_local_run_refused_when_endpoint_down(tmp_path):
             ROOT(tmp_path),
             invoke=fake_harbor(calls),
             now=NOW,
-            endpoint_check=lambda _: False,
+            endpoint_check=endpoint_down,
         )
-    assert "fr serve up p" in exc.value.problems[0]
+    assert probes == [listen]
+    assert hint in exc.value.problems[0]
     assert calls == []
 
 

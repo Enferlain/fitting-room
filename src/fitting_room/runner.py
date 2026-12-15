@@ -103,7 +103,7 @@ def _opencode_local(run: RunConfig) -> AgentSpec:
         import_path="fitting_room.adapters.pinned:FrOpenCode",
         model_name=f"openai/{_model_id(run)}",
         kwargs={"version": run.harness_version},
-        base_url=p.openai_base_url,
+        base_url=run.local_base_url,
         host_env={"OPENAI_API_KEY": p.placeholder_key},
         extra_allowed_hosts=p.allowed_hosts,
     )
@@ -136,7 +136,7 @@ def _codex_local(run: RunConfig) -> AgentSpec:
             "reasoning_effort": run.effort,
             "disable_web_search": True,
         },
-        base_url=p.openai_base_url,
+        base_url=run.local_base_url,
         host_env={"OPENAI_API_KEY": p.placeholder_key},
         extra_allowed_hosts=p.allowed_hosts,
     )
@@ -164,7 +164,7 @@ def _hermes(run: RunConfig) -> AgentSpec:
     key = {"OPENAI_API_KEY": p.placeholder_key}
     return AgentSpec(
         model_name=f"openai/{_model_id(run)}",
-        base_url=p.openai_base_url,
+        base_url=run.local_base_url,
         api_key_name="OPENAI_API_KEY",
         env=key,
         host_env=key,
@@ -344,10 +344,17 @@ def run_campaign(
     if endpoint_check is None:
         from fitting_room.serving.launcher import endpoint_up as endpoint_check
     for run in campaign.runs:
-        if run.is_local and not endpoint_check("127.0.0.1:18080"):
+        if not run.is_local:
+            continue
+        listen = run.local_listen
+        if not endpoint_check(listen):
+            hint = (
+                f"run `fr serve up {run.serving_profile}` first"
+                if run.serving_profile
+                else "start your local model server first"
+            )
             problems.append(
-                f"run '{run.name}': local endpoint 127.0.0.1:18080 is not up "
-                f"(run `fr serve up {run.serving_profile}` first)"
+                f"run '{run.name}': local endpoint {listen} is not up ({hint})"
             )
     if problems:
         raise ConfigError(problems)

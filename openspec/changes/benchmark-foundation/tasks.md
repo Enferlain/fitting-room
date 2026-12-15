@@ -29,7 +29,8 @@
 - [x] 4.3 Implement the Oh My Pi adapter from Harbor's `pi` adapter, with native log capture and ATIF conversion, and verify it passes the smoke task and produces an ATIF trajectory with tool calls
 - [x] 4.4 Implement the Hermes adapter per the 4.1 findings, with native log capture, usage from `state.db`, and ATIF conversion, and verify it passes the smoke task with usage recorded
 - [ ] 4.5 Implement arm mapping (design D6) for all five adapters with only `stock` populated, and verify a test arm with a marker sentence in `system_append.md` reaches each harness (the agent can echo it)
-- [ ] 4.6 Implement toolkits (design D13): `toolkit.toml` schema, image-time install, runtime setup, optional announce text, per-harness MCP and skill registration, and refusal of unsupported items. Define `none` and `dev-stack` (bd, openspec, codebase-memory MCP with the repo indexed at build, the repo's skills), and verify that with `dev-stack` each of the five harnesses completes a smoke task calling `bd`, `openspec` and one codebase-memory tool, and that with `none` none of them are present
+- [x] 4.6 Provision `dev-stack` (bd and OpenSpec) in the shared store, initialize bd per trial, and verify that each of the five harnesses completes a smoke task calling both tools. Verify absence of both tools with `none` and refusal of unsupported items.
+- [ ] 4.6a Verify opt-in MCP and skill registration in live trials and wire optional toolkit announcements through the arm mechanism in 4.5.
 - [ ] 4.7 Document per-harness notes (versions, protocol support, toolkit support, known quirks) in `docs/harnesses.md`
 
 ## 5. Local model serving

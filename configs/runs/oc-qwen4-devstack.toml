@@ -1,0 +1,6 @@
+harness = "opencode"
+harness_version = "2.2.6"
+model = "local/strata/qwen4"
+effort = "medium"
+local_port = 8080
+toolkit = "dev-stack"

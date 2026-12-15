@@ -60,7 +60,7 @@ Adapters SHALL NOT copy the host user's harness configuration, memories, skills,
 Each adapter SHALL make every toolkit item usable through its harness's own mechanism (MCP server registration, skills location, executables on PATH). An item a harness cannot support SHALL cause the configuration to be refused before any trial starts.
 
 #### Scenario: MCP server available
-- **WHEN** a trial runs with a toolkit containing the codebase-memory MCP server
+- **WHEN** a trial runs with a toolkit declaring an MCP server
 - **THEN** the harness lists the server's tools and a call to one of them succeeds
 
 #### Scenario: Unsupported item

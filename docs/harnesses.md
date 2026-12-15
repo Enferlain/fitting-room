@@ -67,6 +67,14 @@ Harbor. The `hook` item kind has no harness support yet.
 See [Podman section 5 results](spikes.md#podman-section-5-harness-and-toolkit-stores-2026-11-20)
 for the current smoke and its snapshot preparation.
 
+`fr run smoke-toolkit-qwen4` exercised the current `dev-stack` in Podman on
+2026-12-11. Both Codex 0.163.0 (Responses over HTTP after WebSocket fallback)
+and OpenCode 2.2.6 (Chat Completions) used bd and OpenSpec and scored 1 with
+zero trial exceptions. Agent execution took 18.7 s and 12.2 s, respectively.
+Both used `strata/qwen4` through the existing llama-swap endpoint on port
+8080. Local artifacts are in `results/smoke-toolkit-qwen4/20261211-112647/`.
+MCP remains available to explicitly configured toolkits.
+
 ### Historical Docker toolkit spike (task 4.6)
 
 Smoke task `spikes/toolkit-check` (hermes-agora snapshot), 2026-11-19:
