@@ -2,6 +2,14 @@
 
 Landed progress, newest first. Planning and task status live under `openspec/changes/`.
 
+## 2026-12-15
+
+- [Measured Podman trial writes](docs/trial-writes.md). Copying warmed
+  Cargo and target directories caused 70% of writes in the hcom reference
+  run. Private overlay volumes reduced writes from 1,960 to 583 MiB.
+  Disabling incremental compilation for the verifier brought the total to
+  255 MiB. All three runs passed the 12 checks. Trial defaults are unchanged.
+
 ## 2026-12-14
 
 - Added the private Hermes plugin extraction task (R1-24). Qwen4
