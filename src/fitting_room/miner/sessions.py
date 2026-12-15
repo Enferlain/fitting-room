@@ -9,6 +9,7 @@ and tool calls with a short argument summary.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -116,6 +117,19 @@ def _read_jsonl(path: Path) -> Iterator[tuple[int, dict]]:
 
 
 # ---------------------------------------------------------------------------- Codex
+_CODEX_UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+_CODEX_FORK = re.compile(rf"^rollout-.*-{_CODEX_UUID}(?:_({_CODEX_UUID}))+$", re.I)
+
+
+def codex_session_id(path: Path, thread_id: str | None) -> str:
+    """Use the rollout's fork ID when its metadata still names the parent thread."""
+    if not thread_id:
+        return path.stem
+    if fork := _CODEX_FORK.fullmatch(path.stem):
+        return fork[1].lower()
+    return thread_id
+
+
 def read_codex(path: Path) -> Session | None:
     sess: Session | None = None
     for n, d in _read_jsonl(path):
@@ -125,7 +139,7 @@ def read_codex(path: Path) -> Session | None:
             src = json.dumps(p.get("source") or "")
             sess = Session(
                 source="codex",
-                session_id=p.get("id", path.stem),
+                session_id=codex_session_id(path, p.get("id")),
                 path=str(path),
                 cwd=p.get("cwd"),
                 branch=git.get("branch"),

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from fitting_room.miner.episodes import Episode, edit_repo, split_episodes
 from fitting_room.miner.output import summarize, write_outputs
-from fitting_room.miner.sessions import DEFAULT_SOURCES, iter_sessions
+from fitting_room.miner.sessions import DEFAULT_SOURCES, codex_session_id, iter_sessions
 
 LABELS_FILE = "followup-labels.jsonl"
 
@@ -37,9 +37,11 @@ def apply_review_bugs(episodes: list[Episode], out_dir: Path) -> int:
         lab = labels.get(review_key(rev))
         if not lab or lab["label"] not in ("real_bug_fixed", "real_bug_unfixed"):
             continue
-        eps = sorted(
-            by_session.get((rev["source"], rev["session_id"]), []), key=lambda e: e.start or ""
-        )
+        identity = rev["session_id"]
+        if rev["source"] == "codex" and rev.get("session_path"):
+            # Older review exports used the parent thread ID on forked rollouts.
+            identity = codex_session_id(Path(rev["session_path"]), identity)
+        eps = sorted(by_session.get((rev["source"], identity), []), key=lambda e: e.start or "")
         target = None
         for ep in eps:
             if (ep.start or "") <= (rev["ts"] or ""):

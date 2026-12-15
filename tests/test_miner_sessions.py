@@ -2,6 +2,7 @@ import json
 import sqlite3
 from pathlib import Path
 
+from fitting_room.miner.episodes import split_episodes
 from fitting_room.miner.sessions import (
     HUMAN,
     TOOL,
@@ -66,6 +67,29 @@ def test_codex_reader_filters_injected_context_and_reads_meta(tmp_path):
 
 def test_codex_subagent_flagged(tmp_path):
     assert read_codex(jsonl(tmp_path / "r.jsonl", codex_rows(subagent=True))).is_subagent
+
+
+def test_forked_codex_rollouts_keep_distinct_episode_ids(tmp_path):
+    thread_id = "01a10cff-f22a-7973-96f2-f1a98c749d19"
+    fork_id = "01a12840-adb2-79f1-ae43-3c0b97c473dd"
+    nested_id = "01a18126-f8e0-74c1-870c-55eaad949b15"
+    rows = codex_rows()
+    rows[0]["payload"]["id"] = thread_id
+    rows[3]["payload"]["content"][0]["text"] = "Fix the retry test and check its regression. " * 2
+    basename = f"rollout-2026-10-05T19-00-00-{thread_id}"
+    jsonl(tmp_path / f"{basename}.jsonl", rows)
+    jsonl(tmp_path / f"{basename}_{fork_id}.jsonl", rows)
+    jsonl(tmp_path / f"{basename}_{fork_id}_{nested_id.upper()}.jsonl", rows)
+    episodes = [
+        ep
+        for session in iter_sessions({"codex": tmp_path})
+        for ep in split_episodes(session)
+    ]
+    assert {ep.episode_id for ep in episodes} == {
+        f"codex:{thread_id}#0",
+        f"codex:{fork_id}#0",
+        f"codex:{nested_id}#0",
+    }
 
 
 def test_claude_reader(tmp_path):

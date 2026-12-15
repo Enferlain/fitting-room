@@ -10,6 +10,8 @@ Sources:
 - Claude Code: Agent/Task tool calls whose description mentions review / audit /
   verify. Background agents return "launched"; their report arrives later as a queued
   ``<agent-message from="<id>"> [Subagent hand-back]`` record.
+- Oh My Pi: async task reviews with a completed wait result. Failed launches and
+  jobs without a report are outside the extracted set.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from fitting_room.miner.episodes import _PATCH_FILE, repo_root_of
+from fitting_room.miner.sessions import DEFAULT_SOURCES, codex_session_id
 
 REVIEW_WORDS = re.compile(r"\b(review|audit|verif|adversarial|critique)", re.I)
 _AGENT_ID = re.compile(r"agentId:\s*([0-9a-f]{8,})")
@@ -48,7 +51,7 @@ class Review:
     repo: str | None
     ref: str
     ts: str | None
-    kind: str  # review-mcp | claude-agent
+    kind: str  # review-mcp | claude-agent | omp-task
     request: str  # what was asked to be reviewed
     report: str = ""
     next_assistant: str = ""
@@ -241,7 +244,7 @@ def reviews_from_codex(path: Path) -> list[Review]:
             if direct or "review_with_context(" in args:
                 calls[p.get("call_id")] = Review(
                     source="codex",
-                    session_id=meta.get("id", path.stem),
+                    session_id=codex_session_id(path, meta.get("id")),
                     session_path=str(path),
                     repo=repo,
                     ref=f"L{n}",
@@ -278,13 +281,134 @@ def reviews_from_codex(path: Path) -> list[Review]:
     return out
 
 
+_OMP_REVIEW_ROLE = re.compile(r"review|audit|verif|critique", re.I)
+_OMP_REVIEW_REQUEST = re.compile(r"\s*(?:please\s+)?(?:review|audit|verify|critique)\b", re.I)
+
+
+def _omp_review_requests(tasks: object) -> list[dict]:
+    if not isinstance(tasks, list):
+        return []
+    # Match the leading instruction so an implementation task referring to an earlier
+    # review doesn't itself become a review candidate.
+    return [
+        task
+        for task in tasks
+        if isinstance(task, dict)
+        and (
+            _OMP_REVIEW_ROLE.search(f"{task.get('agent', '')} {task.get('name', '')}")
+            or _OMP_REVIEW_REQUEST.match(str(task.get("task") or ""))
+        )
+    ]
+
+
+def reviews_from_omp(path: Path) -> list[Review]:
+    """Extract completed async task reviews whose wait result contains the report."""
+    rows = ((n, row) for n, row in _rows(path) if isinstance(row, dict))
+    meta = next((row for _, row in rows if row.get("type") == "session"), {})
+    if not meta or meta.get("parentSession") or meta.get("parentId"):
+        return []
+    repo = _repo(meta.get("cwd"))
+    pending: dict[str, Review] = {}
+    jobs: dict[str, Review] = {}
+    done: list[tuple[int, Review]] = []
+    events: list[tuple[str, str]] = []
+    for n, row in rows:
+        if row.get("type") == "session":
+            break
+        if row.get("type") != "message":
+            continue
+        message = row.get("message")
+        if not isinstance(message, dict):
+            continue
+        role = message.get("role")
+        if role == "assistant":
+            content = message.get("content")
+            if not isinstance(content, list):
+                continue
+            for idx, item in enumerate(content):
+                if not isinstance(item, dict):
+                    continue
+                if item.get("type") == "text" and isinstance(item.get("text"), str):
+                    events.append(("assistant", item["text"]))
+                    continue
+                if item.get("type") != "toolCall":
+                    continue
+                name, args = item.get("name"), item.get("arguments")
+                if isinstance(args, str):
+                    try:
+                        args = json.loads(args)
+                    except json.JSONDecodeError:
+                        continue
+                if not isinstance(args, dict):
+                    continue
+                if name in ("edit", "write") and isinstance(args.get("path"), str):
+                    events.append(("edit", args["path"]))
+                else:
+                    events.append(("tool", str(args.get("command") or "")))
+                call_id = item.get("id")
+                if name != "task" or not isinstance(call_id, str):
+                    continue
+                requests = _omp_review_requests(args.get("tasks"))
+                if requests:
+                    pending[call_id] = Review(
+                        source="omp",
+                        session_id=meta.get("id") or path.stem,
+                        session_path=str(path),
+                        repo=repo,
+                        ref=f"L{n}.{idx}",
+                        ts=row.get("timestamp"),
+                        kind="omp-task",
+                        request=json.dumps(requests, ensure_ascii=False)[:TEXT_LIMIT],
+                    )
+        elif role == "toolResult":
+            details = message.get("details")
+            if not isinstance(details, dict):
+                continue
+            if message.get("toolName") == "task":
+                call_id = message.get("toolCallId")
+                if not isinstance(call_id, str):
+                    continue
+                rev = pending.pop(call_id, None)
+                launch = details.get("async")
+                if rev and not message.get("isError") and isinstance(launch, dict):
+                    job = launch.get("jobId")
+                    if isinstance(job, str):
+                        jobs[job] = rev
+            elif message.get("toolName") == "wait":
+                results = details.get("jobs")
+                if not isinstance(results, list):
+                    continue
+                for job in results:
+                    if not isinstance(job, dict) or job.get("type") != "task":
+                        continue
+                    if job.get("status") != "completed":
+                        continue
+                    report, job_id = job.get("resultText"), job.get("id")
+                    if (
+                        isinstance(report, str)
+                        and report.strip()
+                        and isinstance(job_id, str)
+                        and (rev := jobs.pop(job_id, None))
+                    ):
+                        rev.finish(report)
+                        done.append((len(events), rev))
+
+    for offset, rev in done:
+        _track_after(rev, events[offset : offset + FOLLOW_TOOL_CALLS + 5])
+    return [rev for _, rev in done]
+
+
 def iter_reviews(
-    codex_dir: Path = Path("~/.codex/sessions"), claude_dir: Path = Path("~/.claude/projects")
+    codex_dir: Path = DEFAULT_SOURCES["codex"],
+    claude_dir: Path = DEFAULT_SOURCES["claude"],
+    omp_dir: Path = DEFAULT_SOURCES["omp"],
 ) -> Iterator[Review]:
     for f in sorted(codex_dir.expanduser().rglob("*.jsonl")):
         yield from reviews_from_codex(f)
     for f in sorted(claude_dir.expanduser().glob("*/*.jsonl")):
         yield from reviews_from_claude(f)
+    for f in sorted(omp_dir.expanduser().glob("*/*.jsonl")):
+        yield from reviews_from_omp(f)
 
 
 def write_reviews(out_path: Path, repos: list[str] | None = None) -> dict:

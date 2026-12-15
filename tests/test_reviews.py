@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from fitting_room.miner.reviews import reviews_from_claude, reviews_from_codex
+from fitting_room.miner.reviews import reviews_from_claude, reviews_from_codex, reviews_from_omp
 
 
 def jsonl(path: Path, rows: list[dict]) -> Path:
@@ -11,6 +11,51 @@ def jsonl(path: Path, rows: list[dict]) -> Path:
 
 
 REVIEW = "## Code Review\n\n### Findings\n1. **High:** off-by-one in the window loop." + " x" * 200
+
+
+def test_omp_review_matches_wait_job_and_captures_followup(tmp_path):
+    def message(role, **payload):
+        return {"type": "message", "timestamp": "2026-11-07T23:41:07Z",
+                "message": {"role": role, **payload}}
+
+    def task(call, agent, request):
+        return {"type": "toolCall", "name": "task", "id": call,
+                "arguments": {"tasks": [{"agent": agent, "task": request}]}}
+
+    def spawned(call, job):
+        return message("toolResult", toolName="task", toolCallId=call,
+                       details={"async": {"jobId": job, "state": "running"}})
+
+    review_job = {"type": "task", "id": "review", "status": "completed", "resultText": REVIEW}
+    scout_job = {"type": "task", "id": "scout", "status": "completed", "resultText": "Found file."}
+    rows = [
+        {"type": "title", "title": "Source history"},
+        {"type": "session", "id": "omp1", "cwd": str(tmp_path)},
+        message("assistant", content=[
+            task("c1", "scout", "Please review the window loop."),
+            task("c2", "scout", "Fix a bug identified in the review."),
+            {"type": "toolCall", "name": "task", "id": "bad", "arguments": {"tasks": [None]}},
+            {"type": "toolCall", "name": "task", "id": "empty", "arguments": {"tasks": None}},
+        ]),
+        spawned("c1", "review"),
+        spawned("c2", "scout"),
+        message("toolResult", toolName="wait", details={"jobs": [
+            {"type": "task", "id": "review", "status": "running"}, scout_job,
+        ]}),
+        message("toolResult", toolName="wait", details={"jobs": [review_job]}),
+        message("toolResult", toolName="wait", details={"jobs": [review_job]}),
+        message("assistant", content=[
+            {"type": "text", "text": "The review is correct."},
+            {"type": "toolCall", "name": "edit", "arguments": {"path": "src/window.py"}},
+            {"type": "toolCall", "name": "bash", "arguments": {"command": "pytest -q"}},
+        ]),
+    ]
+    (review,) = reviews_from_omp(jsonl(tmp_path / "r.jsonl", rows))
+    assert review.review_id == "omp:omp1@L3.0"
+    assert review.report == REVIEW
+    assert review.next_assistant == "The review is correct."
+    assert review.edits_after == ["src/window.py"]
+    assert review.tests_after == 1
 
 
 def test_codex_direct_review_and_followup(tmp_path):
@@ -291,3 +336,36 @@ def test_review_bugs_attach_to_episode_by_time(tmp_path):
     assert [b["label"] for b in e0.review_bugs] == ["real_bug_fixed"]
     assert [b["label"] for b in e1.review_bugs] == ["real_bug_unfixed"]
     assert review_score(e0) == before + 4.0
+
+
+def test_legacy_codex_review_export_attaches_only_to_its_fork(tmp_path):
+    from dataclasses import replace
+
+    from fitting_room.miner.episodes import Episode
+    from fitting_room.miner.pipeline import apply_review_bugs
+    from fitting_room.miner.review_labels import review_key
+
+    thread = "01a10cff-f22a-7973-96f2-f1a98c749d19"
+    fork = "01a12840-adb2-79f1-ae43-3c0b97c473dd"
+    stem = f"rollout-2026-10-05T19-00-00-{thread}"
+    parent = Episode(
+        source="codex", session_id=thread, session_path=f"{stem}.jsonl", index=0,
+        repo="r", repo_root=None, cwd=None, branch=None, start="2026-10-05T19:00",
+        request="x", request_ref="L1",
+    )
+    child = replace(parent, session_id=fork, session_path=f"{stem}_{fork}.jsonl", review_bugs=[])
+    review = {
+        "review_id": f"codex:{thread}@L5",
+        "source": "codex",
+        "session_id": thread,
+        "session_path": child.session_path,
+        "ts": "2026-10-05T19:15",
+        "report": "found a bug",
+    }
+    (tmp_path / "reviews.jsonl").write_text(json.dumps(review) + "\n")
+    (tmp_path / "review-labels.jsonl").write_text(
+        json.dumps({"key": review_key(review), "label": "real_bug_fixed"}) + "\n"
+    )
+    assert apply_review_bugs([parent, child], tmp_path) == 1
+    assert not parent.review_bugs
+    assert child.review_bugs[0]["review_id"] == review["review_id"]

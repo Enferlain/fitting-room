@@ -98,7 +98,7 @@ def reviews(
     repo: list[str] = typer.Option([], help="Repo name to include (repeatable; default all)"),
     out: Path = typer.Option(Path("work/mining/reviews.jsonl"), help="Output file"),
 ) -> None:
-    """Extract review passes (review-mcp, Claude review agents) with what followed."""
+    """Extract review passes from review-mcp, Claude and Oh My Pi."""
     from fitting_room.miner.reviews import write_reviews
 
     for key, value in write_reviews(out, repo or None).items():
