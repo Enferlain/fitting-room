@@ -2,6 +2,24 @@
 
 Landed progress, newest first. Planning and task status live under `openspec/changes/`.
 
+## 2026-12-17
+
+- Added two private historical explanations. N11 traces how reduction
+  strategies reached the packaged backend. N12 examines which Inductor
+  decisions should constrain CubeCL. Both accepted five references and
+  an independent answer, rejected a no-op and eight invalid submissions,
+  and preserved Qwen4's answer.md for separate rubric scoring. The main
+  scopes wrote 130 MiB and 123 MiB respectively. The local checker flagged
+  N11's prewritten reference essay. Both GLM reviews hit quota.
+- Excluded R1-23 v1.0.6 from scoring after reproducing a false negative
+  on a valid typed configuration. Skipped R1-27 because the original
+  clone dates could not be established independently of the solution.
+- Documented [parent cgroup sampling](docs/trial-writes.md#cross-check-short-trials-against-the-parent-cgroup).
+  During a short validation batch, the parent slice recorded about twice
+  the writes in completed container scopes over the same interval.
+  One documentation edit coincided with a host index replacement and
+  33.6 MiB of service writes. Follow-up in fitting-room-klg.
+
 ## 2026-12-15
 
 - Replaced per-trial Cargo and target copies with private Podman overlays.

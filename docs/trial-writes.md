@@ -32,6 +32,53 @@ directory, including for variants. Of 939 creates, 423 sidecars together
 wrote 116 KiB. One CPU image invocation without a Compose directory
 wrote 208 KiB, so assigning every byte to a named trial is unwarranted.
 
+### Cross-check short trials against the parent cgroup
+
+Short-lived containers can disappear before their final journal counters
+reflect all writeback. On Dec 17 from 00:30:56 to 00:32:16 CET, the
+rootless Podman parent slice on this host gained about **844 MiB** on
+the WSL disk. Nine N11 variant main containers completed in that window.
+Their individual counters summed to **272.73 MiB**. Five reported zero,
+one reported 4 KiB and three reported about 91 MiB each. Including
+other completed container scopes (an overlapping smoke and quality
+check) brought the journal total to **421 MiB**. The parent change was
+consistent with roughly one checkout per variant plus other activity.
+These counters cover different lifetimes. They cannot establish which
+process wrote the difference. The separate non-systemd cgroup gained
+about 160 MiB in that interval.
+
+On a cgroup v2 host, while a trial is running, get the parent from its
+full main container ID in `id`. Sample before the workload and again
+after teardown and writeback. Check the device on each boot.
+
+```sh
+device=$(findmnt -rn -o MAJ:MIN -T "$PWD")
+scope=$(systemctl --user show -p ControlGroup --value "libpod-${id}.scope")
+test -n "$scope" || exit 1
+parent="/sys/fs/cgroup${scope%/*}"
+for group in "$parent" /sys/fs/cgroup/non-systemd; do
+    printf '%s ' "$group"
+    awk -v dev="$device" '$1 == dev {print}' "$group/io.stat"
+done
+```
+
+Record changes in `wbytes` for the same paths and device. An absent
+line is an unknown reading. Avoid summing parent and child counters.
+For overlapping runs record the interval and other active work. A low
+journal count alone cannot clear a suspected regression. Check the
+snapshot size, live mounts and compiler log too. Some Podman helpers
+outlive their containers. On this host the observed conmon exec helpers
+had `--exit-delay 300`. Check their I/O and lifetime before assuming
+that process count implies ongoing bulk writes.
+
+Check host indexers separately, even in trials with no indexing toolkit.
+For example, on Dec 17 the host codebase-memory daemon ran inside
+`hermes-agent.service`. Compare its Git watcher events and index file
+modification times with tracked edits, then sample the service cgroup
+during a quiet interval. Service counters include its other processes.
+A burst after editing a tracked file and a loop with unchanged inputs
+need different investigations.
+
 ## Where a compact-late-follow run writes
 
 All 58 oracle and 20 no-op validation runs had a retained Cargo log
