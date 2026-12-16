@@ -79,6 +79,15 @@ during a quiet interval. Service counters include its other processes.
 A burst after editing a tracked file and a loop with unchanged inputs
 need different investigations.
 
+On this host automatic reindexing was disabled globally on Dec 17.
+`codebase-memory-mcp config set auto_watch false` releases active watches
+without interrupting connected clients. The companion setting
+`codebase-memory-mcp config set watcher_enabled false` keeps the poller
+off at the next daemon start. Initial indexing for new projects is still
+enabled. Check `index_status` and refresh changed projects manually with
+`index_repository` before relying on the graph. These are host settings,
+not prerequisites for benchmark participants.
+
 ## Where a compact-late-follow run writes
 
 All 58 oracle and 20 no-op validation runs had a retained Cargo log

@@ -18,7 +18,8 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
   During a short validation batch, the parent slice recorded about twice
   the writes in completed container scopes over the same interval.
   One documentation edit coincided with a host index replacement and
-  33.6 MiB of service writes. Follow-up in fitting-room-klg.
+  33.6 MiB of service writes. Disabled background reindexing on this
+  host and documented manual refresh. Follow-up in fitting-room-klg.
 
 ## 2026-12-15
 
