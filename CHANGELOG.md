@@ -4,6 +4,23 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-17
 
+- Qualified delivery checks for four private tasks covering catalog
+  search design (N15), selector specifications (N1), a trainer graph
+  mock (N2) and environment documentation (N3). Each accepted five
+  references and an independent solution. All four no-ops and 36
+  invalid submissions failed as intended. N3 restores four uncommitted
+  starter documents separately from the answer.
+- Preserved all four Qwen4 submissions for separate rubric scoring.
+  Main container writes were 53 MiB (N15), 79 MiB (N1), 84 MiB (N2)
+  and 78 MiB (N3). N15's checker flagged the prepared reference essay.
+  GLM reviewed N2 and N3. Its N1 and N15 reviews hit quota.
+- OpenSpec 2.2 accepts both N1 controls and the local model edit in
+  normal mode. Strict mode flags 60 existing length warnings and four
+  more in the historical correction. The model left the inspection and
+  matching obligations unchanged. Flagged this for rubric scoring.
+- Recovered nine historical workload records for R1-10. Of 55 rejected
+  regions, 44 listed multiple reasons. The SDXL diagnostic records
+  sigmoid in 12 rejected regions, below the original answer’s estimate.
 - Added two private historical explanations. N11 traces how reduction
   strategies reached the packaged backend. N12 examines which Inductor
   decisions should constrain CubeCL. Both accepted five references and
