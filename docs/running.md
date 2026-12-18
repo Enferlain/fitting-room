@@ -234,6 +234,16 @@ December 2026 snapshots. Check a candidate's locks offline before authoring
 against a variant, with `RUSTUP_AUTO_INSTALL=0` and `RUSTUP_TOOLCHAIN` set so
 rustup cannot install into the seed.
 
+A seed keeps vendored path dependencies warm (pytortch's `sources/cubecl` and
+`sources/cubek`). Cargo judges those fresh by mtime, not content, and snapshot
+files are always older than the seed build. Trial setup therefore touches the
+snapshot's vendored files whose content differs from the seed commit, so Cargo
+rebuilds those crates. It then restores their mtimes, so the agent cannot see
+which files change later in history. That rebuild costs minutes per trial.
+Prefer a variant whose `sources/` tree matches the task's snapshot exactly. Compare
+`git rev-parse <commit>:sources` for the variant commit and the snapshot's `HEAD`.
+pytortch has `dec10`, `dec12`, `dec15`, `dec16fp8` and `dec17` variants for this.
+
 ## Before repeating trials
 
 Follow [the write checks](trial-writes.md#before-scaling-a-task-or-benchmark)

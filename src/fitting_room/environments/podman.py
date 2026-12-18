@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import copy
+import gzip
 import json
 import re
 import shlex
+import subprocess
 import tomllib
 from contextlib import nullcontext
 from pathlib import Path
@@ -28,10 +31,61 @@ from fitting_room.podman_host import (
     SYSTEM_PATH,
 )
 from fitting_room.store import StoreError, component
-from fitting_room.tasks.materialize import snapshot_lock
+from fitting_room.tasks.materialize import repo_path, snapshot_lock
 
 IMPORT_PATH = "fitting_room.environments.podman:FrPodmanEnvironment"
 SNAPSHOT = "/opt/fr-snapshot"
+#: Vendored path dependencies in pytortch snapshots (outside the Cargo workspaces).
+VENDORED = b"sources/"
+
+
+def _blobs(repo: Path, rev: str) -> dict[bytes, bytes]:
+    listing = subprocess.run(
+        ["git", "-C", str(repo), "ls-tree", "-r", "-z", rev],
+        capture_output=True,
+        check=True,
+    ).stdout
+    blobs = {}
+    for entry in filter(None, listing.split(b"\0")):
+        meta, path = entry.split(b"\t", 1)
+        blobs[path] = meta.split()[2]
+    return blobs
+
+
+def stale_paths(snapshot: Path, repo: str, seed_commit: str) -> list[bytes]:
+    """Vendored snapshot files whose content differs from the seed's commit, or that it lacks.
+
+    Seeds keep vendored path dependencies (sources/cubecl, sources/cubek) built.
+    Cargo judges a path dependency fresh by mtime, and snapshot files carry
+    commit-time mtimes older than any seed build, so Cargo would reuse the seed's
+    build of a crate whose source differs. Touching these files makes it rebuild
+    exactly those crates.
+    """
+    try:
+        seed = _blobs(repo_path(repo), seed_commit)
+        tree = _blobs(snapshot, "HEAD")
+    except subprocess.CalledProcessError as error:
+        raise StoreError(f"Cannot compare {snapshot} with seed commit {seed_commit}") from error
+    return sorted(
+        path for path, blob in tree.items() if path.startswith(VENDORED) and seed.get(path) != blob
+    )
+
+
+def rebuild_stale(paths: list[bytes]) -> tuple[str, str]:
+    """Setup commands that touch `paths` before the native build and restore them after.
+
+    The list travels inside the command, not in a mount, and the snapshot's mtimes
+    come back once Cargo has rebuilt: seeds can be newer than the snapshot, so the
+    set of differing files must not stay visible to the agent.
+    """
+    packed = base64.b64encode(gzip.compress(b"".join(p + b"\0" for p in paths), mtime=0))
+    listing = f"printf %s {packed.decode()} | base64 -d | gzip -dc"
+    touch = f"{listing} | xargs -0 -r touch -c --"
+    restore = (
+        f"{listing} | while IFS= read -r -d '' fr_path; do"
+        f' touch -c -r "{SNAPSHOT}/$fr_path" -- "$fr_path"; done'
+    )
+    return touch, restore
 
 
 class FrPodmanOptions(PodmanOptions):
@@ -270,7 +324,16 @@ class FrPodmanEnvironment(PodmanEnvironment):
             self._caches = TrialCaches(self._overlay.parent)
             setup[:0] = self._caches.configure(compose, Path(seed), mounts)
             if self._benchmark["kind"] == "pytortch" and "target" in mounts:
+                stale = stale_paths(
+                    self._snapshot_dir / "repo", self._repo, self._benchmark["commit"]
+                )
+                touch, restore = rebuild_stale(stale) if stale else (None, None)
+                if touch:
+                    copied = setup.index(f"cp -a --no-preserve=ownership {SNAPSHOT}/. .")
+                    setup.insert(copied + 1, touch)
                 setup.append("cubecl_torch/native/build.sh")
+                if restore:
+                    setup.append(restore)
         self._overlay.write_text(json.dumps(compose, indent=2) + "\n")
         self._started_compose = True
         await super().start(force_build=False)

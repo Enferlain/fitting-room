@@ -19,3 +19,22 @@ rust = "1.99.1"
 # against the 0ad1b254 seed. Tasks opt in with [metadata] benchmark_env = "dec2026".
 [benchmark.variants.dec2026]
 commit = "b7ee80fa7f97d977580f42a48605a25546c0e00e"
+
+# Dec 11-15 snapshots before the CubeCL/CubeK upgrade (955865f31) share one
+# lock set with 6179d67a0; neither the canonical nor dec2026 seed builds them.
+[benchmark.variants.dec12]
+commit = "6179d67a051fbd41bf5b24c7cde22b1bd60094b0"
+
+# Seeds whose vendored sources/ tree matches their tasks' snapshots exactly, so
+# trials reuse every warm vendored crate (see fitting-room-kap.63).
+[benchmark.variants.dec10]
+commit = "bac4a6c6c93934f7c1df3fe38caaee307b9b0399"
+
+[benchmark.variants.dec15]
+commit = "3b2485dbe5e87d46410fe6f8110d2dae763afd3e"
+
+[benchmark.variants.dec16fp8]
+commit = "f7531eccec8ae0fbe085a52dcc9f97dc4446f4b2"
+
+[benchmark.variants.dec17]
+commit = "dc0121a4bf614862d99156ffe33320411c9fa8b2"

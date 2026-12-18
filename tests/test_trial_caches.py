@@ -9,8 +9,9 @@ from harbor.environments.podman import PodmanEnvironment
 from harbor.models.task.config import EnvironmentConfig
 from harbor.models.trial.paths import TrialPaths
 
+from fitting_room.environments import podman
 from fitting_room.environments.cache import TrialCaches, cache_mounts
-from fitting_room.environments.podman import FrPodmanEnvironment
+from fitting_room.environments.podman import FrPodmanEnvironment, rebuild_stale, stale_paths
 from fitting_room.podman_host import BASE_IMAGE, CARGO_HOME, CARGO_TARGET
 from fitting_room.store import StoreError
 
@@ -140,7 +141,8 @@ def test_cleanup_after_failed_start_and_retry(tmp_path, monkeypatch, failure):
 
 
 @pytest.mark.parametrize("has_package", [True, False])
-def test_native_build_matches_snapshot(tmp_path, monkeypatch, has_package):
+@pytest.mark.parametrize("stale", [[], [b"sources/cubecl/a.rs"]])
+def test_native_build_matches_snapshot(tmp_path, monkeypatch, has_package, stale):
     env = tmp_path / "environment"
     (env / "repo/.git").mkdir(parents=True)
     (tmp_path / "task.toml").write_text('[metadata]\nrepo="fixture"\n')
@@ -158,7 +160,9 @@ def test_native_build_matches_snapshot(tmp_path, monkeypatch, has_package):
         "rust": "1.99.1",
         "venv": "/store/venv",
         "python": "/store/python/bin/python",
+        "commit": "0" * 40,
     }
+    monkeypatch.setattr(podman, "stale_paths", lambda snapshot, repo, commit: stale)
     instance = FrPodmanEnvironment(
         env,
         "fixture",
@@ -180,4 +184,64 @@ def test_native_build_matches_snapshot(tmp_path, monkeypatch, has_package):
     assert "isolate_python.py" in command
     volumes = json.loads((trial.trial_dir / "session.compose.json").read_text())["volumes"]
     assert set(volumes) == ({"cargo", "target", "bridge-target"} if has_package else {"cargo"})
+    steps = command.split("; ")
+    touched = [i for i, step in enumerate(steps) if "xargs -0 -r touch" in step]
+    restored = [i for i, step in enumerate(steps) if "touch -c -r" in step]
+    if has_package and stale:
+        copy = next(i for i, step in enumerate(steps) if step.startswith("cp -a"))
+        build = steps.index("cubecl_torch/native/build.sh")
+        assert touched == [copy + 1] and build < restored[0]
+        assert "sources/cubecl/a.rs" not in command  # travels packed, never in clear
+    else:
+        assert not touched and not restored
+    mounted = json.loads((trial.trial_dir / "session.compose.json").read_text())
+    assert all("stale" not in json.dumps(v) for v in mounted["services"]["main"]["volumes"])
     asyncio.run(instance.stop(False))
+
+
+def _git(repo, *args):
+    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+
+
+def _commit(repo, files):
+    repo.mkdir(exist_ok=True)
+    _git(repo, "init", "-q")
+    for name, text in files.items():
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text(text)
+    _git(repo, "add", "-A")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "c")
+
+
+def test_stale_paths_lists_only_differing_vendored_files(tmp_path, monkeypatch):
+    seed, snapshot = tmp_path / "seed", tmp_path / "snapshot"
+    same = {"sources/cubecl/same.rs": "1", "cubecl_torch/x.py": "seed"}
+    _commit(seed, same | {"sources/cubecl/changed.rs": "new", "sources/cubek/gone.rs": "x"})
+    _commit(snapshot, same | {"sources/cubecl/changed.rs": "old", "sources/cubek/added.rs": "y"})
+    (snapshot / "cubecl_torch/x.py").write_text("ignored: not committed")
+    _git(snapshot, "add", "-A")
+    _git(snapshot, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "non-vendored")
+    monkeypatch.setattr(podman, "repo_path", lambda repo: seed)
+    assert stale_paths(snapshot, "fixture", "HEAD") == [
+        b"sources/cubecl/changed.rs",
+        b"sources/cubek/added.rs",
+    ]
+    with pytest.raises(StoreError, match="seed commit"):
+        stale_paths(snapshot, "fixture", "0" * 40)
+
+
+def test_rebuild_stale_touches_then_restores_snapshot_mtimes(tmp_path, monkeypatch):
+    snapshot, work = tmp_path / "snapshot", tmp_path / "work"
+    for root in (snapshot, work):
+        (root / "sources/a b").mkdir(parents=True)
+        for name in ("sources/a b/x.rs", "sources/keep.rs"):
+            (root / name).write_text("fn main() {}")
+            subprocess.run(["touch", "-d", "2026-12-10 20:51", str(root / name)], check=True)
+    monkeypatch.setattr(podman, "SNAPSHOT", str(snapshot))
+    touch, restore = rebuild_stale([b"sources/a b/x.rs"])
+    old = (work / "sources/keep.rs").stat().st_mtime
+    subprocess.run(["bash", "-c", "set -eu; " + touch], cwd=work, check=True)
+    assert (work / "sources/a b/x.rs").stat().st_mtime > old
+    assert (work / "sources/keep.rs").stat().st_mtime == old
+    subprocess.run(["bash", "-c", "set -eu; " + restore], cwd=work, check=True)
+    assert (work / "sources/a b/x.rs").stat().st_mtime == old

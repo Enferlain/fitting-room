@@ -4,6 +4,20 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-18
 
+- Fixed pytortch trials that silently built against the seed's vendored
+  CubeCL/CubeK instead of the snapshot's. Seeds keep vendored crates warm, and
+  Cargo judges them fresh by mtime, which snapshot files always lose to. A Dec 10
+  snapshot on the Dec 15 seed failed to compile. The new December tasks
+  compiled and passed, but against 5-16 differing vendored files. Trial setup now
+  touches vendored files whose content differs from the seed commit before
+  `build.sh` and restores their mtimes afterwards. The list travels inside the
+  setup command, so the agent cannot see which files change later. Seed variants
+  `dec10`, `dec15`, `dec16fp8` and `dec17` match the new tasks' vendored trees
+  exactly, so they rebuild nothing. Older committed tasks were unaffected: their
+  snapshots have no vendored crates whose content differs from the seed. Re-run
+  on the matching seeds, the new implementation tasks score as before
+  (reference full findings credit, original commit none). See
+  [environment variants](docs/running.md#environment-variants).
 - Added December 2026 environment variants for hcom and pytortch so the
   Antigravity episodes can build offline. A task opts in with
   `[metadata] benchmark_env = "dec2026"`; tasks without it keep the
