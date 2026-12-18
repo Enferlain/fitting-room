@@ -245,6 +245,31 @@ def task_check(
     typer.echo(f"{fails} failing criteria; report: {out.report_path}")
 
 
+tasks_app = typer.Typer(help="Reports over the whole task tree.")
+app.add_typer(tasks_app, name="tasks")
+
+
+@tasks_app.command("grid")
+def tasks_grid(
+    min_internal: int = typer.Option(
+        1, "--min", help="Internal tasks needed before a cell stops counting as thin"
+    ),
+    tasks_dir: Path = typer.Option(Path("tasks"), help="Task tree to read"),
+    register: Path = typer.Option(
+        Path("docs/external-tasks/candidates.toml"), help="Candidate register"
+    ),
+) -> None:
+    """Print the pattern x domain coverage grid, thin cells and marginals."""
+    from fitting_room.tasks.coverage import collect, report
+
+    cov = collect(tasks_dir, register)
+    for warning in cov.warnings:
+        typer.echo(f"warning: {warning}", err=True)
+    for tid, missing in cov.skipped:
+        typer.echo(f"warning: {tid} missing {missing}; skipped", err=True)
+    typer.echo(report(cov, min_internal), nl=False)
+
+
 env_app = typer.Typer(help="Provision and inspect canonical repo environments.")
 app.add_typer(env_app, name="env")
 

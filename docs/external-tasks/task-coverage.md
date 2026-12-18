@@ -3,11 +3,15 @@
 Every task in either track (internal or external) gets one `[[task]]` entry in `candidates.toml`. `grid.py` uses those entries to show what the internal track covers, which cells are thin, and which external candidates could fill those cells.
 
 ```
-python docs/external-tasks/grid.py docs/external-tasks/candidates.toml          # full report
-python docs/external-tasks/grid.py docs/external-tasks/candidates.toml --min 2  # call a cell thin if it has fewer than 2 internal tasks
+uv run fr tasks grid          # full report: tasks/**/task.toml plus this register
+uv run fr tasks grid --min 2  # call a cell thin if it has fewer than 2 internal tasks
 ```
 
-The script uses only the standard library (`tomllib`), so it needs Python 3.11 or later.
+Authored tasks carry the same fields under `[metadata.coverage]` in their `task.toml`. A
+register entry whose `id` matches an authored task is counted once, from the task. Gap
+fillers whose evidence is below `probed` are marked "below fill rule". `grid.py` gives the
+same report for the register alone, without those markers; it is kept until the docs
+update in task 5.3.
 
 ## Fields
 

@@ -2,8 +2,39 @@
 
 Landed progress, newest first. Planning and task status live under `openspec/changes/`.
 
+## 2026-12-18
+
+- Qualified the private R1-22 signed-overflow task without a GPU or the
+  historical CubeCL checkout. The snapshot builds offline against the
+  canonical vendored CubeCL and warmed seed. The verifier rebuilds the
+  agent's compiler, compiles 32 hidden integer kernels and runs each as
+  host C++ under g++ -O2, which folds signed overflow like NVRTC did. The
+  nop failed 10 cases, five references and an independent value-cast fix
+  passed, and all six near misses and integrity controls failed for their
+  intended reasons. Left shift is not required: neither compiler
+  miscompiles it, so no check could separate it.
+  Qwen4 passed in 16m40s after building its own host-gcc check.
+- Added an Antigravity source to the miner. It reads the per-conversation
+  SQLite stores read-only, decoding user turns, replies, commands and
+  edited files from the protobuf payloads. It found 117 episodes in 78
+  conversations, many of them pasted external reviews with numbered
+  findings. December snapshots need newer warmed seeds before they can
+  run offline (fitting-room-zcg).
+- Added `fr tasks grid`, the coverage report from the external-task
+  track. It reads `[metadata.coverage]` from every task plus the candidate
+  register, counts authored candidates once and marks fillers below the
+  fill rule. All 32 internal tasks are tagged. 35 of 56 live tasks rely on
+  answer or judge grading.
+
 ## 2026-12-17
 
+- Qualified the private R1-10 census-priority task. The recovered
+  region evidence is added to the October snapshot, and the package moves
+  under evidence/ with 139 exact renames to avoid a native build. The nop
+  failed, five references and an independent answer passed, and all eight
+  negative controls failed as intended. All 11 quality criteria passed once
+  the reference computed its counts. Qwen4 delivered an answer in 5m17s;
+  rubric scoring is pending.
 - Qualified delivery checks for four private tasks covering catalog
   search design (N15), selector specifications (N1), a trainer graph
   mock (N2) and environment documentation (N3). Each accepted five

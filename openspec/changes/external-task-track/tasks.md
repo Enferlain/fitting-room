@@ -7,9 +7,9 @@
 
 ## 2. Coverage tags and grid
 
-- [ ] 2.1 Implement `src/fitting_room/tasks/coverage.py` (loader, vocabularies, grid, gaps, marginals, fill-rule marking) as a port of `grid.py`, reading `tasks/**/task.toml` `[metadata.coverage]` plus `docs/external-tasks/candidates.toml`. Verify with unit tests on fixture trees: a missing field, an unknown domain, dropped and lead excluded, an authored candidate counted once, and a source-evidence filler marked below the rule.
-- [ ] 2.2 Add `fr tasks grid [--min N]` and verify that on the current `candidates.toml` alone its output matches `python docs/external-tasks/grid.py docs/external-tasks/candidates.toml`, apart from the new fill-rule markers.
-- [ ] 2.3 Tag `tasks/data-processing/label-busy-port` and `tasks/sd-scripts/responsive-ctrl-c` with `[metadata.coverage]`, and verify `fr tasks grid` reports 2 internal tasks with no warnings.
+- [x] 2.1 Implement `src/fitting_room/tasks/coverage.py` (loader, vocabularies, grid, gaps, marginals, fill-rule marking) as a port of `grid.py`, reading `tasks/**/task.toml` `[metadata.coverage]` plus `docs/external-tasks/candidates.toml`. Verify with unit tests on fixture trees: a missing field, an unknown domain, dropped and lead excluded, an authored candidate counted once, and a source-evidence filler marked below the rule.
+- [x] 2.2 Add `fr tasks grid [--min N]` and verify that on the current `candidates.toml` alone its output matches `python docs/external-tasks/grid.py docs/external-tasks/candidates.toml`, apart from the new fill-rule markers.
+- [x] 2.3 Tag `tasks/data-processing/label-busy-port` and `tasks/sd-scripts/responsive-ctrl-c` with `[metadata.coverage]`, and verify `fr tasks grid` reports 2 internal tasks with no warnings.
 
 ## 3. Upstream materialize and hydrate
 

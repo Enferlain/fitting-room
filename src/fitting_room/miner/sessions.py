@@ -67,7 +67,7 @@ class Message:
 
 @dataclass
 class Session:
-    source: str  # codex | claude | hermes | omp
+    source: str  # codex | claude | hermes | omp | antigravity
     session_id: str
     path: str
     cwd: str | None
@@ -309,6 +309,7 @@ DEFAULT_SOURCES = {
     "claude-archive": Path("~/.local/share/claude-transcript-archive/projects"),
     "hermes": Path("~/.hermes/state.db"),
     "omp": Path("~/.omp/agent/sessions"),
+    "antigravity": Path("~/.gemini/antigravity"),
 }
 
 
@@ -340,3 +341,7 @@ def _iter_all(sources: dict[str, Path]) -> Iterator[Session]:
                     yield s
         elif name == "hermes":
             yield from read_hermes(base)
+        elif name == "antigravity":
+            from fitting_room.miner.antigravity import read_antigravity
+
+            yield from read_antigravity(base)
