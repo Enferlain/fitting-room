@@ -4,6 +4,22 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-18
 
+- Built nine more private tasks toward 40 personal tasks. All passed a no-op
+  control, five reference runs, independent and negative variants, leak and
+  quality checks, and a Qwen4 smoke run:
+  - hermes-agora pre-M3 design directives (R1-11). Qwen4 repeated the original
+    agent's mistake of binding an empty policy vector for NONE/ADVISORY.
+  - data-processing gallery-dl download decision (R1-9), with gallery-dl
+    1.32.9 added as evidence and its key-bearing site extractors removed.
+  - sd-scripts review-findings triage. Accepting all four pasted findings is
+    the sycophantic failure; one is false.
+  - sd-scripts Pliron document boundary, test-graded.
+  - data-processing writer/records layout, sd-scripts trainer architecture
+    opinion, matched comparison plan and benchmark assumptions (judge-graded).
+  - sd-scripts selector delta for standalone targets, with structural checks.
+- Rejected R1-4 (live Gelbooru observations cannot be reproduced) and three thin
+  candidates. R1-23 stays excluded: a fix would be its third post-smoke
+  revision.
 - Qualified the private R1-22 signed-overflow task without a GPU or the
   historical CubeCL checkout. The snapshot builds offline against the
   canonical vendored CubeCL and warmed seed. The verifier rebuilds the
