@@ -47,16 +47,56 @@ class PythonInputs:
         return hashlib.sha256(json.dumps(payload).encode()).hexdigest()[:20]
 
 
-def benchmark_config(repo: str, configs: Path = REPO_CONFIGS) -> dict:
+def split_env(env: str) -> tuple[str, str | None]:
+    """``repo`` or ``repo@variant`` -> (repo, variant or None)."""
+    repo, _, variant = env.partition("@")
+    if "@" in env and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", variant):
+        raise StoreError(f"Invalid benchmark environment variant in {env!r}")
+    return repo, variant or None
+
+
+def benchmark_config(env: str, configs: Path = REPO_CONFIGS) -> dict:
+    """The [benchmark] table for ``repo``, or for ``repo@variant`` with that
+    ``[benchmark.variants.<variant>]`` table's keys overriding the base."""
+    repo, variant = split_env(env)
     config = configs / f"{component(repo)}.toml"
     benchmark = tomllib.loads(config.read_text()).get("benchmark") if config.is_file() else None
     if not isinstance(benchmark, dict) or not benchmark:
         raise StoreError(f"No canonical benchmark environment configured in {config}")
-    return benchmark
+    variants = benchmark.get("variants", {})
+    base = {k: v for k, v in benchmark.items() if k != "variants"}
+    if variant is None:
+        return base
+    override = variants.get(variant) if isinstance(variants, dict) else None
+    if not isinstance(override, dict) or not override:
+        raise StoreError(f"{repo}: no [benchmark.variants.{variant}] in {config}")
+    return base | override
 
 
-def python_inputs(repo: str, configs: Path = REPO_CONFIGS) -> PythonInputs:
-    config = benchmark_config(repo, configs)
+def task_env(task: Path) -> str:
+    """The environment id a task runs in: its repo, or ``repo@variant`` when
+    ``[metadata] benchmark_env`` names a declared variant."""
+    meta = tomllib.loads((task / "task.toml").read_text()).get("metadata", {})
+    repo, variant = component(meta["repo"]), meta.get("benchmark_env")
+    if variant is None:
+        return repo
+    if not isinstance(variant, str):
+        raise StoreError(f"{task}: [metadata] benchmark_env must be a string")
+    env = f"{repo}@{variant}"
+    split_env(env)
+    return env
+
+
+def benchmark_envs(repo: str, configs: Path = REPO_CONFIGS) -> list[str]:
+    """The canonical environment id and every declared variant id for ``repo``."""
+    config = configs / f"{component(repo)}.toml"
+    benchmark = tomllib.loads(config.read_text()).get("benchmark") or {}
+    return [repo, *(f"{repo}@{name}" for name in sorted(benchmark.get("variants", {}) or {}))]
+
+
+def python_inputs(env: str, configs: Path = REPO_CONFIGS) -> PythonInputs:
+    config = benchmark_config(env, configs)
+    repo, _ = split_env(env)
     commit, python = config.get("commit"), config.get("python")
     if not isinstance(commit, str) or not re.fullmatch(r"[a-f0-9]{40}", commit):
         raise StoreError(f"{repo}: [benchmark] commit must be a full Git commit ID")
@@ -265,7 +305,8 @@ def check_task(task: Path, configs: Path = REPO_CONFIGS) -> dict:
     from fitting_room.bench_native import PYTORTCH_MANIFESTS, rust_manifests
 
     repo, commit = task_source(task)
-    config = benchmark_config(repo, configs)
+    env = task_env(task)
+    config = benchmark_config(env, configs)
     src = repo_path(repo)
     if not re.fullmatch(r"[a-fA-F0-9]{7,40}", commit):
         raise StoreError(f"{task}: expected a Git commit ID")
@@ -273,7 +314,7 @@ def check_task(task: Path, configs: Path = REPO_CONFIGS) -> dict:
     result: dict = {"repo": repo}
     kind = config.get("kind", "python")
     if kind in ("python", "python+rust"):
-        result.update(_python_lock_check(src, commit, python_inputs(repo, configs)))
+        result.update(_python_lock_check(src, commit, python_inputs(env, configs)))
     if kind == "python":
         return result
     if kind == "python+rust":

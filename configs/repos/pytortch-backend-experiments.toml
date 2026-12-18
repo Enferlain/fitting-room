@@ -14,3 +14,8 @@ exclude = [
 kind = "pytortch"
 commit = "0ad1b25474db049acb033e3f103a2e450fa2fe70"
 rust = "1.99.1"
+
+# December 2026 snapshots (upgraded sources/cubecl, e.g. rusqlite) do not build
+# against the 0ad1b254 seed. Tasks opt in with [metadata] benchmark_env = "dec2026".
+[benchmark.variants.dec2026]
+commit = "b7ee80fa7f97d977580f42a48605a25546c0e00e"

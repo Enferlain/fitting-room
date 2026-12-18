@@ -16,6 +16,7 @@ from harbor.models.task.config import EnvironmentConfig
 from harbor.models.trial.paths import TrialPaths
 from pydantic import Field
 
+from fitting_room.bench_env import task_env
 from fitting_room.environments.cache import TrialCaches, cache_mounts
 from fitting_room.podman_host import (
     BASE_IMAGE,
@@ -110,12 +111,15 @@ def trial_service(
             bind(Path(native) / "tracel", f"{NATIVE_DATA_HOME}/tracel")
             variables["XDG_DATA_HOME"] = NATIVE_DATA_HOME
             stage_python = shlex.quote(str(venv / "bin/python"))
-            setup.extend(
-                [
-                    f"uv venv --no-python-downloads --python {stage_python} stage0/.venv",
-                    "stage0/.venv/bin/python stage0/isolate_python.py "
-                    f"{shlex.quote(str(venv))}/lib/python*/site-packages",
-                ]
+            # The repo moved stage0/.venv and stage0/isolate_python.py to .venv and
+            # scripts/ on 2026-12-15 (6179d67a); snapshots on either side work.
+            setup.append(
+                "if [ -f stage0/isolate_python.py ]; then"
+                " fr_venv=stage0/.venv fr_isolate=stage0/isolate_python.py;"
+                " else fr_venv=.venv fr_isolate=scripts/isolate_python.py; fi; "
+                f'uv venv --no-python-downloads --python {stage_python} "$fr_venv"; '
+                '"$fr_venv/bin/python" "$fr_isolate" '
+                f"{shlex.quote(str(venv))}/lib/python*/site-packages"
             )
         else:
             variables["CARGO_TARGET_DIR"] = CARGO_TARGET
@@ -182,12 +186,13 @@ class FrPodmanEnvironment(PodmanEnvironment):
         if (environment_dir / "Dockerfile").exists():
             raise StoreError("Remove environment/Dockerfile for a prebuilt Podman task")
         repo = task_repo(environment_dir.parent)
+        env = task_env(environment_dir.parent) if repo is not None else None
         self._snapshot_dir = environment_dir if repo is not None else None
         snapshot = None
         if repo is not None:
             snapshot = environment_dir.resolve() / "repo"
-            if repo not in options.repo_environments:
-                raise StoreError(f"Missing canonical environment for {repo}")
+            if env not in options.repo_environments:
+                raise StoreError(f"Missing canonical environment for {env}")
             task_env_config = task_env_config.model_copy(update={"workdir": f"/work/{repo}"})
         super().__init__(
             environment_dir,
@@ -200,7 +205,7 @@ class FrPodmanEnvironment(PodmanEnvironment):
         service, self._setup = trial_service(
             snapshot,
             repo,
-            options.repo_environments.get(repo, {}),
+            options.repo_environments.get(env, {}),
             options,
             self._effective_gpus,
         )
@@ -226,7 +231,7 @@ class FrPodmanEnvironment(PodmanEnvironment):
         self._overlay = overlay
         self._service = service
         self._repo = repo
-        self._benchmark = options.repo_environments.get(repo, {})
+        self._benchmark = options.repo_environments.get(env, {})
         self._caches: TrialCaches | None = None
         self._started_compose = False
         self.extra_docker_compose_paths.append(overlay)

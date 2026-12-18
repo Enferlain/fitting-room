@@ -4,6 +4,16 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-18
 
+- Added December 2026 environment variants for hcom and pytortch so the
+  Antigravity episodes can build offline. A task opts in with
+  `[metadata] benchmark_env = "dec2026"`; tasks without it keep the
+  canonical seed, so existing tasks are unaffected. The hcom seed warmed in
+  2m12s at 2779a0cf (Rust 1.99.0), and the pytortch seed in 6m49s at b7ee80fa.
+  Probe trials built a Dec 2 hcom snapshot and a Dec 17 pytortch snapshot
+  offline, and existing hcom and pytortch tasks still ran on their original
+  seeds. Trial setup now also finds the post-Dec 15 pytortch layout
+  (`scripts/isolate_python.py`, `.venv`). See
+  [environment variants](docs/running.md#environment-variants).
 - Built nine more private tasks toward 40 personal tasks. All passed a no-op
   control, five reference runs, independent and negative variants, leak and
   quality checks, and a Qwen4 smoke run:

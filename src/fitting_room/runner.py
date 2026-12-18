@@ -17,6 +17,7 @@ from contextlib import ExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from fitting_room.bench_env import split_env, task_env
 from fitting_room.bench_native import ensure_environment
 from fitting_room.config import Campaign, ConfigError, ConfigRoot, RunConfig
 from fitting_room.environments.cache import cache_mounts, validate_cache_paths
@@ -287,7 +288,7 @@ def _podman_tasks(tasks: list[Path], task_gpu: str | None) -> tuple[dict[Path, s
         needs_gpu |= bool(gpus)
         if task in selected:
             raise StoreError(f"Duplicate Podman task path: {task}")
-        selected[task] = repo
+        selected[task] = task_env(task) if repo is not None else None
     return selected, needs_gpu
 
 
@@ -354,9 +355,7 @@ def run_campaign(
                 if run.serving_profile
                 else "start your local model server first"
             )
-            problems.append(
-                f"run '{run.name}': local endpoint {listen} is not up ({hint})"
-            )
+            problems.append(f"run '{run.name}': local endpoint {listen} is not up ({hint})")
     if problems:
         raise ConfigError(problems)
 
@@ -372,13 +371,14 @@ def run_campaign(
                 check_task_gpu(task_gpu, host_env)
             leases.enter_context(store_lock(store, exclusive=False))
             benchmark = {
-                repo: ensure_environment(repo, store, root.path / "repos")
-                for repo in sorted(set(podman_tasks.values()) - {None})
+                env: ensure_environment(env, store, root.path / "repos")
+                for env in sorted(set(podman_tasks.values()) - {None})
             }
-            for task, repo in podman_tasks.items():
-                if repo and (seed := benchmark[repo].get("native")):
+            for task, env in podman_tasks.items():
+                if env and (seed := benchmark[env].get("native")):
+                    repo, _ = split_env(env)
                     with snapshot_lock(task / "environment", exclusive=False):
-                        mounts = cache_mounts(task / "environment/repo", repo, benchmark[repo])
+                        mounts = cache_mounts(task / "environment/repo", repo, benchmark[env])
                     for run in campaign.runs:
                         parent = results_root / campaign.config.name / run.name
                         validate_cache_paths(Path(seed), mounts, parent)

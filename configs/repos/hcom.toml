@@ -2,3 +2,9 @@
 kind = "rust"
 commit = "e215adc1c0045077cb7abcbe5ae40c20dee2b0d7"
 rust = "1.97.1"
+
+# December 2026 snapshots (Antigravity episodes) need Rust 1.99.0 and crates the
+# canonical seed lacks. Tasks opt in with [metadata] benchmark_env = "dec2026".
+[benchmark.variants.dec2026]
+commit = "2779a0cf7bb555199dd1593d062584969f6e76de"
+rust = "1.99.0"

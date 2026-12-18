@@ -213,6 +213,27 @@ Python environment and offline Cargo tools. Snapshots that contain
 `cubecl_torch` also receive its two warmed target directories and run its native
 build. Earlier snapshots skip that build and use the same canonical tools.
 
+### Environment variants
+
+A repo has one canonical environment (`[benchmark]`). When newer snapshots need
+crates or a toolchain the canonical seed lacks, add a variant to the same file
+instead of moving the canonical commit:
+
+```toml
+[benchmark.variants.dec2026]
+commit = "<full commit>"   # warmed at this commit
+rust = "1.99.0"            # any [benchmark] key may be overridden
+```
+
+Provision it with `uv run fr env ensure <repo>@dec2026`. A task opts in with
+`[metadata] benchmark_env = "dec2026"`; tasks without it keep the canonical
+environment, so existing tasks and their scores are unaffected. Variants are
+stored under their own keys next to the canonical seed and `fr store gc`
+keeps them. hcom and pytortch-backend-experiments have `dec2026` variants for
+December 2026 snapshots. Check a candidate's locks offline before authoring
+against a variant, with `RUSTUP_AUTO_INSTALL=0` and `RUSTUP_TOOLCHAIN` set so
+rustup cannot install into the seed.
+
 ## Before repeating trials
 
 Follow [the write checks](trial-writes.md#before-scaling-a-task-or-benchmark)

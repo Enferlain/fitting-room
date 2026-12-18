@@ -12,7 +12,13 @@ import tarfile
 import tempfile
 from pathlib import Path
 
-from fitting_room.bench_env import benchmark_config, ensure_python, managed_python, python_inputs
+from fitting_room.bench_env import (
+    benchmark_config,
+    ensure_python,
+    managed_python,
+    python_inputs,
+    split_env,
+)
 from fitting_room.podman_host import (
     BASE_IMAGE,
     CARGO_HOME,
@@ -44,7 +50,8 @@ clean_own() {
 """
 
 
-def native_key(repo: str, config: dict, configs: Path) -> str:
+def native_key(env: str, config: dict, configs: Path) -> str:
+    repo, _ = split_env(env)
     kind, commit, rust = config.get("kind"), config.get("commit"), config.get("rust")
     if kind not in {"rust", "pytortch", "python+rust"}:
         raise StoreError(f"{repo}: invalid [benchmark] kind {kind!r}")
@@ -54,7 +61,7 @@ def native_key(repo: str, config: dict, configs: Path) -> str:
         raise StoreError(f"{repo}: [benchmark] rust must pin a toolchain version")
     python_key = {
         "pytortch": lambda: python_inputs("sd-scripts", configs).key,
-        "python+rust": lambda: python_inputs(repo, configs).key,
+        "python+rust": lambda: python_inputs(env, configs).key,
     }.get(kind, lambda: None)()
     inputs = [RECIPE, kind, commit, rust, python_key]
     if kind == "python+rust":
@@ -203,17 +210,19 @@ def _warm(repo: str, config: dict, dest: Path, configs: Path, python: Path | Non
 
 
 def ensure_environment(
-    repo: str, store: Path, configs: Path = REPO_CONFIGS, *, offline: bool = False
+    env: str, store: Path, configs: Path = REPO_CONFIGS, *, offline: bool = False
 ) -> dict:
-    config = benchmark_config(repo, configs)
+    """Provision environment ``env``: a repo's canonical one, or ``repo@variant``."""
+    config = benchmark_config(env, configs)
+    repo, _ = split_env(env)
     if config.get("kind", "python") == "python":
-        return ensure_python(python_inputs(repo, configs), store, offline=offline)
-    key = native_key(repo, config, configs)
+        return ensure_python(python_inputs(env, configs), store, offline=offline)
+    key = native_key(env, config, configs)
     dest = store / "envs" / repo / key
     record = dest / "env.json"
     python = {
         "pytortch": lambda: python_inputs("sd-scripts", configs),
-        "python+rust": lambda: python_inputs(repo, configs),
+        "python+rust": lambda: python_inputs(env, configs),
     }.get(config["kind"], lambda: None)()
     with store_lock(store, exclusive=False):
         with store_lock(store / "locks" / repo / key, exclusive=True):

@@ -8,7 +8,7 @@ import shutil
 import tomllib
 from pathlib import Path
 
-from fitting_room.bench_env import python_inputs
+from fitting_room.bench_env import benchmark_config, benchmark_envs, python_inputs
 from fitting_room.bench_native import native_key
 from fitting_room.config import ConfigRoot, load_run
 from fitting_room.harness_store import RECIPES
@@ -37,12 +37,14 @@ def collect_store(store: Path, root: ConfigRoot, *, apply: bool = False) -> list
             config = tomllib.loads(path.read_text()).get("benchmark")
             if config is None:
                 continue
-            kind = config.get("kind", "python")
             keys = set()
-            if kind in ("python", "python+rust"):
-                keys.add(python_inputs(path.stem, configs).key)
-            if kind != "python":
-                keys.add(native_key(path.stem, config, configs))
+            for env in benchmark_envs(path.stem, configs):
+                env_config = benchmark_config(env, configs)
+                kind = env_config.get("kind", "python")
+                if kind in ("python", "python+rust"):
+                    keys.add(python_inputs(env, configs).key)
+                if kind != "python":
+                    keys.add(native_key(env, env_config, configs))
             canonical[path.stem] = keys
         run_configs = sorted(root.runs.glob("*.toml"))
         harness_installs = []
