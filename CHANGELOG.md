@@ -4,6 +4,20 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Added the external-task commands from section 3 of `external-task-track`:
+  - `fr task materialize` has an upstream mode (`[metadata] source = "upstream"`).
+    It archives `manifest.txt`'s paths at the pinned commit from a bare clone
+    under `$FR_REPOS_DIR/external` and overlays `visible/`. It checks every file
+    against a tracked `digests.sha256`, naming changed, missing or unexpected
+    files. `--write-digests` records the digests.
+  - `fr task hydrate` restores an external task's private `tests/` and
+    `solution/` from `work/domain-tasks/private/<id>/`. `.gitignore` keeps them
+    and `environment/` out of the public remote.
+  - `fr task leak-probe` reports strings that only the private answer files
+    contain, or files named like them, wherever they appear in the snapshot.
+  - Tests cover reproducible snapshots, missing commits, tampered overlays,
+    unsafe manifest paths, the ignore rules and a planted answer file. See
+    [external tasks](docs/external-tasks/README.md#task-layout-and-commands).
 - Fixed two remaining pytortch trial-setup cache problems (fitting-room-kap.64):
   - CubeCL rebuilt whenever a snapshot came from a different commit than its seed.
     Cargo fingerprints a path package whose build script declares no inputs by

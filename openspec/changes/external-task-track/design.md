@@ -47,6 +47,7 @@ External tasks live in `tasks/external/<id>-<slug>/` (for example `tasks/externa
 - `instruction.md`;
 - `visible/` (the fixture, answer template and any staged source edits: everything the agent sees beyond upstream code);
 - `manifest.txt` (the upstream paths).
+- `digests.sha256` (the expected SHA-256 of every snapshot file, in `sha256sum` format).
 
 **Gitignored and kept in `work/`:**
 - `tests/` and `solution/`, restored by `fr task hydrate <task>` from `work/domain-tasks/private/<id>/`;
@@ -64,7 +65,7 @@ Trade-off: the private payload has no git backup. It is copied into `work/`, and
 2. overlays `visible/`;
 3. writes `environment/repo/` as one fresh commit, as today.
 
-It then compares every file's SHA-256 with the expected digests stored in the task (imported from `author/<id>/staging.json`). A mismatch fails materialization and lists the files.
+It then compares every file's SHA-256 with the expected digests in the task's `digests.sha256` (imported from `author/<id>/staging.json`, or recorded with `fr task materialize --write-digests`). A mismatch fails materialization and lists the changed, missing and unexpected files.
 
 Why: this reuses the existing snapshot path, including the single fresh commit, `STRIP_NAMES` and the record file, and the digest check proves the port is faithful.
 

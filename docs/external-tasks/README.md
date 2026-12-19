@@ -32,3 +32,24 @@ This repo is public. Anything that reveals an answer would spoil a task for mode
 | `private/runtime/` | Same as `runtime/` above |
 
 `work/` has no git backup, so keep a copy of `work/domain-tasks/archive/` somewhere off-repo. Never mount anything from `work/domain-tasks/` into a trial.
+
+## Task layout and commands
+
+A ported task lives in `tasks/external/<id>-<slug>/`. Git tracks its shell:
+- `task.toml`, with `[metadata] source = "upstream"`, `repo`, `upstream` (the
+  clone URL) and the full `commit`;
+- `instruction.md` and `provenance.md`;
+- `manifest.txt`, the upstream paths the trial receives (one per line; directories
+  allowed);
+- `visible/`, everything else the agent sees: the fixture, the answer template and
+  staged edits, which override upstream files of the same path;
+- `digests.sha256`, the expected SHA-256 of every snapshot file.
+
+`tests/`, `solution/` and `environment/` are gitignored.
+
+| Command | What it does |
+|---|---|
+| `fr task materialize <task>` | Archives the manifest paths at `commit` from a bare clone in `$FR_REPOS_DIR/external/<repo>`, which it makes on first use. It then overlays `visible/`, makes one fresh commit and checks every file against `digests.sha256`, naming any changed, missing or unexpected file. A commit missing from the clone triggers one fetch, then fails naming the repo and commit. |
+| `fr task materialize --write-digests <task>` | Records `digests.sha256` from the snapshot instead. Use it once, after checking the files against the batch-01 `staging.json` digests. |
+| `fr task hydrate <task>` | Copies `tests/` and `solution/` from `work/domain-tasks/private/<id>/` (`FR_PRIVATE_DIR` overrides). |
+| `fr task leak-probe <task>` | Collects strings from the private answer files (expected, oracle, near-miss, alternative) that the public upstream source lacks. It then searches the snapshot, including `visible/`, for them and for files named like those answer files. `--strings-out` writes the strings for the skill's `leak-probe.sh`, which also checks git history. |

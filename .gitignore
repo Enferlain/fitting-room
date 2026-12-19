@@ -237,3 +237,8 @@ __marimo__/
 tasks/**/environment/repo/
 spikes/**/environment/repo/
 **/environment/.materialize-*/
+# External tasks: private evaluation payload (restored by fr task hydrate) and
+# the materialized environment stay local; the remote is public.
+/tasks/external/*/tests/
+/tasks/external/*/solution/
+/tasks/external/*/environment/

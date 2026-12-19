@@ -199,12 +199,20 @@ app.add_typer(task_app, name="task")
 @task_app.command("materialize")
 def task_materialize(
     task_dir: Path = typer.Argument(..., help="Task directory (contains task.toml)"),
+    write_digests: bool = typer.Option(
+        False,
+        help="Upstream tasks: record digests.sha256 from this snapshot instead of checking it",
+    ),
 ) -> None:
-    """Write environment/repo/ as `git archive` of [metadata] repo at start_commit."""
+    """Write environment/repo/ as `git archive` of [metadata] repo at start_commit.
+
+    Upstream tasks (`source = "upstream"`) archive manifest.txt's paths from a bare clone
+    under $FR_REPOS_DIR/external, overlay visible/ and check digests.sha256.
+    """
     from fitting_room.tasks.materialize import MaterializeError, materialize
 
     try:
-        m = materialize(task_dir)
+        m = materialize(task_dir, write_digests=write_digests)
     except MaterializeError as err:
         typer.echo(f"error: {err}", err=True)
         raise typer.Exit(1) from None
@@ -215,6 +223,45 @@ def task_materialize(
         typer.echo(f"stripped: {', '.join(m.stripped)}")
     if m.submodules:
         typer.echo("warning: repo has submodules; their contents are not in the snapshot")
+
+
+@task_app.command("hydrate")
+def task_hydrate(
+    task_dir: Path = typer.Argument(..., help="External task directory (<id>-<slug>)"),
+) -> None:
+    """Restore an external task's private tests/ and solution/ from work/domain-tasks/private."""
+    from fitting_room.tasks.hydrate import HydrateError, hydrate, private_root, task_id
+
+    try:
+        copied = hydrate(task_dir)
+    except HydrateError as err:
+        typer.echo(f"error: {err}", err=True)
+        raise typer.Exit(1) from None
+    source = private_root() / task_id(task_dir)
+    typer.echo(f"{task_dir}: restored {', '.join(copied)} from {source}")
+
+
+@task_app.command("leak-probe")
+def task_leak_probe(
+    task_dir: Path = typer.Argument(..., help="Materialized, hydrated external task"),
+    strings_out: Path = typer.Option(
+        None, help="Also write the private-only strings here (input for the skill's leak-probe.sh)"
+    ),
+) -> None:
+    """Search an external task's snapshot for strings only its private answers contain."""
+    from fitting_room.tasks.leaks import probe
+
+    report = probe(task_dir)
+    if strings_out is not None:
+        strings_out.write_text("".join(s + "\n" for s in report.strings))
+    typer.echo(f"{len(report.strings)} private-only strings checked")
+    for name in report.name_hits:
+        typer.echo(f"leak: {name} has the name of a private answer file")
+    for name, hits in report.string_hits.items():
+        typer.echo(f"leak: {name} contains {', '.join(repr(h) for h in hits[:5])}")
+    if not report.clean:
+        raise typer.Exit(1)
+    typer.echo("clean")
 
 
 @task_app.command("check")

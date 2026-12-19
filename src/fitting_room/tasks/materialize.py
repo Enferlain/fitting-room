@@ -82,8 +82,12 @@ def task_source(task_dir: Path) -> tuple[str, str]:
     return repo, commit
 
 
+def repos_base() -> Path:
+    return Path(os.environ.get(REPOS_DIR_ENV) or DEFAULT_REPOS_DIR).expanduser()
+
+
 def repo_path(repo: str) -> Path:
-    base = Path(os.environ.get(REPOS_DIR_ENV) or DEFAULT_REPOS_DIR).expanduser()
+    base = repos_base()
     try:
         path = base / component(repo)
     except StoreError as exc:
@@ -192,19 +196,35 @@ def _inside_repo(m: tarfile.TarInfo) -> bool:
 
 
 def materialize(
-    task_dir: Path, *, repo: str | None = None, commit: str | None = None
+    task_dir: Path,
+    *,
+    repo: str | None = None,
+    commit: str | None = None,
+    write_digests: bool = False,
 ) -> Materialized:
-    """Replace ``<task>/environment/repo/`` with the repo at the task's start commit."""
-    if repo is None or commit is None:
-        repo, commit = task_source(task_dir)
+    """Replace ``<task>/environment/repo/`` with the repo at the task's start commit.
+
+    Tasks with ``[metadata] source = "upstream"`` use the upstream mode instead
+    (``fitting_room.tasks.upstream``); ``write_digests`` records their snapshot digests.
+    """
     env = task_dir / "environment"
     task_config = task_dir / "task.toml"
     config = tomllib.loads(task_config.read_text()) if task_config.is_file() else {}
+    upstream = config.get("metadata", {}).get("source") == "upstream"
+    if not upstream and (repo is None or commit is None):
+        repo, commit = task_source(task_dir)
     image = config.get("environment", {}).get("docker_image")
     if not isinstance(image, str) or image not in BASE_IMAGE_NAMES:
         raise MaterializeError(f"{task_dir} must use the prebuilt Podman base image")
     if any((env / name).exists() for name in ("Dockerfile", "docker-compose.yaml")):
         raise MaterializeError(f"{task_dir} has a legacy environment recipe")
+    if upstream:
+        from fitting_room.tasks.upstream import materialize_upstream
+
+        return materialize_upstream(task_dir, config["metadata"], write_digests=write_digests)
+    if write_digests:
+        raise MaterializeError("--write-digests applies only to upstream tasks")
+    assert repo is not None and commit is not None
     src = repo_path(repo)
     full = str(_git(src, "rev-parse", "--verify", f"{commit}^{{commit}}")).strip()
     archive = _git(src, "archive", "--format=tar", full, binary=True)

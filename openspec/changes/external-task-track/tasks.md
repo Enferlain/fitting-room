@@ -13,9 +13,9 @@
 
 ## 3. Upstream materialize and hydrate
 
-- [ ] 3.1 Add the upstream source mode to `fr task materialize` (design D2): clone into `$FR_REPOS_DIR/external/<repo>`, `git archive <commit> -- <manifest>`, overlay `visible/`, single fresh commit, digest check against the task's expected digests. Verify with tests that two runs give byte-identical snapshots, that a missing commit fails naming repo and commit, that a tampered overlay file fails naming the file, and that the snapshot has no `.git` history beyond one commit.
-- [ ] 3.2 Add `fr task hydrate <task>`, which copies `tests/` and `solution/` from `work/domain-tasks/private/<id>/`, and add `.gitignore` entries for `tasks/external/*/{tests,solution,environment}/`. Verify that after hydrating, `git ls-files tasks/external` lists only `task.toml`, `instruction.md`, `manifest.txt`, `provenance.md` and `visible/`.
-- [ ] 3.3 Extend the leak probe for external tasks so it also searches the trial for strings that occur only in the expected answer, oracle or near-miss. Verify that it flags a deliberately planted `expected.json` and passes on a clean C45 snapshot.
+- [x] 3.1 Add the upstream source mode to `fr task materialize` (design D2): clone into `$FR_REPOS_DIR/external/<repo>`, `git archive <commit> -- <manifest>`, overlay `visible/`, single fresh commit, digest check against the task's expected digests. Verify with tests that two runs give byte-identical snapshots, that a missing commit fails naming repo and commit, that a tampered overlay file fails naming the file, and that the snapshot has no `.git` history beyond one commit. (Expected digests live in the tracked `digests.sha256`; `fr task materialize --write-digests` records them.)
+- [x] 3.2 Add `fr task hydrate <task>`, which copies `tests/` and `solution/` from `work/domain-tasks/private/<id>/`, and add `.gitignore` entries for `tasks/external/*/{tests,solution,environment}/`. Verify that after hydrating, `git ls-files tasks/external` lists only `task.toml`, `instruction.md`, `manifest.txt`, `provenance.md`, `digests.sha256` and `visible/`.
+- [x] 3.3 Extend the leak probe for external tasks so it also searches the trial for strings that occur only in the expected answer, oracle or near-miss. Verify that it flags a deliberately planted `expected.json` and passes on a clean C45 snapshot. (Done as `fr task leak-probe`, verified on a synthetic task; the C45 run waits for its port in 6.)
 
 ## 4. Environments and store components
 
