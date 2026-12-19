@@ -12,6 +12,7 @@ Porting the batch into this repo's Harbor/Podman task format is the OpenSpec cha
 |---|---|
 | [audit/](audit/README.md) | The full 20 November audit, the source for every candidate: batch recommendation, [candidate index](audit/INDEX.md), [six-axis scores](audit/SCORES.md), [contamination and restore controls](audit/CONTAMINATION.md), per-candidate `candidate.md`, `task-draft.md`, `author.md` and `feasibility.md`, and probe evidence |
 | [audit/baseline/](audit/baseline/fitting-room-external-task-research.md) | The corrected research report behind the audit (C01–C17 baseline) |
+| [batch-01/](batch-01/README.md) | The first authoring batch (21 November): summary, control results and a report per task, covering the seven tasks ported here |
 | [candidates.toml](candidates.toml) | Coverage tags for C01–C48, read by `fr tasks grid` |
 | [task-coverage.md](task-coverage.md) | Coverage tag fields and vocabularies, and how to read the grid report |
 | [grid.py](grid.py) | The original grid script, superseded by `fr tasks grid` |
@@ -27,19 +28,21 @@ files C02's answer cites or the API C35's probe uses, but no expected answers or
 verifiers. `candidates.toml` was written before that decision and leaves out two
 answer-bearing notes.
 
-## What's not here (private, local only)
+## What stays out of git
 
-This repo is public. Anything that reveals an answer would spoil a task for models trained on public code, so it stays out of git. It lives in the gitignored `work/domain-tasks/`:
+Only grading material stays out: the oracles, expected answers, near-miss and
+alternative solutions, and verifiers. Publishing those would spoil the tasks. It
+lives in the gitignored `work/domain-tasks/`:
 
 | Path | Contents |
 |---|---|
-| `archive/` | The original zips and the baseline research report, byte for byte |
-| `private/audit/` | Working copy of the audit, identical to `audit/` here |
-| `private/author/<id>/` | Batch-01 author material: reports, oracle, alternative, near-miss, expected answers, verifiers, `staging.json` digests, validation runs |
-| `private/trials/<id>/` | Batch-01 trial trees as the agent sees them. These contain no answers, but they bundle upstream source (37 MB). The port materializes them from upstream clones instead. |
-| `private/runtime/` | Same as `runtime/` above |
+| `archive/` | The original zips (audit, authoring, runtime staging, trials), byte for byte, plus a zip of the ported tasks' payloads |
+| `private/author/<id>/` | Batch-01 grading material: oracle, alternative, near miss, expected answers, verifiers, `staging.json` digests. The reports are published in `batch-01/`. |
+| `private/<id>/` | Each ported task's `tests/` and `solution/`, restored by `fr task hydrate` |
+| `private/trials/<id>/` | Batch-01 trial trees, with upstream source bundled (37 MB). The port materializes them from upstream clones instead. |
 
-`work/` has no git backup, so keep a copy of `work/domain-tasks/archive/` somewhere off-repo. Never mount anything from `work/domain-tasks/` into a trial.
+`work/` has no git backup, so keep a copy of `work/domain-tasks/archive/` off this
+disk. Never mount anything from `work/domain-tasks/` into a trial.
 
 ## Task layout and commands
 

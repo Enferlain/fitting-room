@@ -4,6 +4,11 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Put all external-task research in `docs/external-tasks/`: the audit, and now the
+  batch-01 authoring summary and per-task reports (`batch-01/`). Only grading
+  material (oracles, expected answers, verifiers) and the original zips stay in
+  `work/`. The duplicate audit and runtime copies there were removed; the zips
+  still hold the originals.
 - Consolidated the external-task docs into `docs/external-tasks/`. The full audit
   now sits at `docs/external-tasks/audit/` (a flat path, all 208 files) and is the
   single source. The candidate index, score matrix and research report that
