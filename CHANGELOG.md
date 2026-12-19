@@ -4,6 +4,15 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Switched CLI judges (`claude-cli`, `agy-cli`) from pasting whole files inline
+  to reading an isolated temp directory (`instruction.md`, `rubric.md`,
+  `submission/`, `tool_calls.txt`) with strict read-only tool allowlists
+  (`Read,Grep,Glob` for Claude; `read_file`/`view_file`/`grep_search`/
+  `find_by_name`/`list_dir` for `agy`, rejecting MCP/shell/write calls).
+  Eliminates `agy-cli`'s prompt truncation: `selector-provenance__enu59wZ`
+  (277 KB `design.md`) now grades in 27s (`4/6`, catching the #1/#2 refs-only
+  miss), and all **31/31** calibration cases pass at **92.5%** (`κ=0.798`, 0
+  skipped; 5 of 6 quote rejects were `...`-joined verbatim passages).
 - Completed `fitting-room-wzv`: added `turn_limit_hit()` in `fr score` (reads
   `result.json` plus `claude-code`, `opencode-v2` and `codex` native logs;
   unknown logs stay `null`) and a `Turn limits` column in `fr report`.

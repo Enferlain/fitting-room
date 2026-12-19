@@ -249,31 +249,100 @@ def test_agy_cli_provider_rejects_errors_and_tool_use(tmp_path):
         J.ask(judge, "x" * J.AGY_MAX_PROMPT_CHARS, "*")
 
 
-def test_panel_skips_oversized_judge_and_fails_if_none_left(tmp_path):
+def test_panel_skips_oversized_judge_and_fails_if_none_left(tmp_path, monkeypatch):
     root, task = _root(tmp_path, {
         "one": _reply((1, "yes", "several reasons"), (2, "no", "")),
         "two": _reply((1, "no", ""), (2, "no", "")),
     })  # fmt: skip
     panel = J.load_setup("panel", root)
-    # Judge "two" uses agy-cli so the oversized prompt triggers JudgeTooLarge.
-    panel.judges[1].provider = "agy-cli"
-    big = "x" * J.AGY_MAX_PROMPT_CHARS
-    verdict = J.judge_submission(panel, task, {"answer.md": f"{ANSWER}\n{big}"}, root=root)
+    real_ask = J.ask
+
+    def fake_ask(judge, prompt, key, *, workspace=None):
+        if judge.name in blocked:
+            raise J.JudgeTooLarge(f"judge {judge.name}: too large")
+        return real_ask(judge, prompt, key, workspace=workspace)
+
+    monkeypatch.setattr(J, "ask", fake_ask)
+    blocked = {"two"}
+    verdict = J.judge_submission(panel, task, {"answer.md": ANSWER}, root=root)
     assert verdict["judges"] == ["one"]
     assert list(verdict["skipped"]) == ["two"]
     assert verdict["items"]["1"]["verdict"] == "yes"
     # If every judge hits its size limit, fail loudly with JudgeTooLarge.
-    panel.judges[0].provider = "agy-cli"
+    blocked = {"one", "two"}
     with pytest.raises(J.JudgeTooLarge, match="could handle this prompt"):
-        J.judge_submission(panel, task, {"answer.md": big}, root=root)
-    # calibrate() records oversized cases as skipped instead of aborting.
+        J.judge_submission(panel, task, {"answer.md": ANSWER}, root=root)
     cases = tmp_path / "big-cases"
     (cases / "huge/submission").mkdir(parents=True)
-    (cases / "huge/submission/answer.md").write_text(big)
+    (cases / "huge/submission/answer.md").write_text(ANSWER)
     (cases / "huge/case.toml").write_text('task = "tasks/demo/census"\n[expected]\n"1" = "yes"\n')
     rec = J.calibrate(panel, cases, root=root)
     assert rec["skipped_cases"] == 1 and rec["cases"][0]["skipped"]
     assert rec["agreement"] is None and rec["passed"] is False
+
+
+def test_stage_workspace_and_path_traversal(tmp_path):
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    prompt = J._stage_workspace(
+        ws, "Do task", [(1, "First?")], {"sub/a.md": "hello\nworld\n"}, ["read a.md"]
+    )
+    assert (ws / "instruction.md").read_text() == "Do task"
+    assert (ws / "rubric.md").read_text() == "1. First?\n"
+    assert (ws / "submission/sub/a.md").read_text() == "hello\nworld\n"
+    assert "read a.md" in (ws / "tool_calls.txt").read_text()
+    assert "submission/sub/a.md (2 lines" in prompt
+    assert "hello" not in prompt  # file content is NOT pasted inline
+    with pytest.raises(J.JudgeError, match="unsafe submission path"):
+        J._stage_workspace(ws, "Do task", [(1, "First?")], {"../escape.txt": "bad"}, [])
+
+
+def test_cli_workspace_readonly_guards(tmp_path):
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    # agy-cli allows read_file in workspace mode and passes --add-dir.
+    ok_agy = tmp_path / "agy-ok"
+    log = tmp_path / "agy-argv.json"
+    ok_agy.write_text(
+        "#!/usr/bin/env python3\nimport json, sys\n"
+        f"json.dump(sys.argv[1:], open({str(log)!r}, 'w'))\n"
+        "sys.stdin.read()\n"
+        'print(json.dumps({"event":"step_update","step_update":{"step_type":"tool","tool_name":"read_file"}}))\n'
+        'print(json.dumps({"event":"result","result":{"status":"SUCCESS","num_turns":1,"response":"{\\"items\\": []}"}}))\n'
+    )
+    ok_agy.chmod(0o755)
+    gem = J.Judge("gem", "gemini", "agy-cli", model="m", command=str(ok_agy))
+    assert J.ask(gem, "short prompt", "*", workspace=ws) == '{"items": []}'
+    argv = json.loads(log.read_text())
+    assert argv[argv.index("--add-dir") + 1] == str(ws)
+
+    # agy-cli rejects write/shell tools even in workspace mode.
+    bad_agy = tmp_path / "agy-bad"
+    bad_agy.write_text(
+        "#!/bin/sh\n"
+        'echo \'{"event":"step_update","step_update":{"step_type":"tool","tool_name":"run_command"}}\'\n'
+        'echo \'{"event":"result","result":{"status":"SUCCESS","num_turns":1,"response":"{}"}}\'\n'
+    )
+    bad_agy.chmod(0o755)
+    with pytest.raises(J.JudgeError, match="run_command"):
+        J.ask(J.Judge("gem", "gemini", "agy-cli", model="m", command=str(bad_agy)), "p", "*", workspace=ws)
+
+    # claude-cli restricts tools to Read,Grep,Glob and adds the workspace dir.
+    ok_cc = tmp_path / "cc-ok"
+    cclog = tmp_path / "cc-argv.json"
+    ok_cc.write_text(
+        "#!/usr/bin/env python3\nimport json, sys\n"
+        f"json.dump(sys.argv[1:], open({str(cclog)!r}, 'w'))\n"
+        "sys.stdin.read()\n"
+        'print(json.dumps({"is_error": False, "result": "{\\"items\\": []}"}))\n'
+    )
+    ok_cc.chmod(0o755)
+    cc = J.Judge("opus", "claude", "claude-cli", model="m", command=str(ok_cc))
+    assert J.ask(cc, "short prompt", "*", workspace=ws) == '{"items": []}'
+    ccargv = json.loads(cclog.read_text())
+    assert ccargv[ccargv.index("--tools") + 1] == "Read,Grep,Glob"
+    assert ccargv[ccargv.index("--allowedTools") + 1] == "Read,Grep,Glob"
+    assert ccargv[ccargv.index("--add-dir") + 1] == str(ws)
 
 
 def test_calibrate_accepts_multiple_case_dirs(tmp_path):

@@ -84,19 +84,19 @@ optional `effort`, `temperature`, `base_url` and `api_key_env`. Providers:
 - `anthropic`: the Messages API (`api_key_env`, usually `ANTHROPIC_API_KEY`).
   `effort` is sent as `output_config.effort`. Leave `temperature` unset, because
   current Claude models reject sampling parameters.
-- `claude-cli`: a logged-in Claude Code CLI (`claude -p`), run with no tools, no
+- `claude-cli`: a logged-in Claude Code CLI (`claude -p`), run with read-only
+  tools (`Read,Grep,Glob`) scoped to an isolated temp directory holding only
+  `instruction.md`, `rubric.md`, `submission/` and `tool_calls.txt`, with no
   settings and no saved session. It needs no API key. Opus 5.5 needs Claude Code
   2.1.280 or newer; `command` names another executable.
 - `agy-cli`: a logged-in Antigravity CLI (`agy`), run via `stream-json` on stdin
-  in an empty temp directory with `--sandbox` and `--disable-slash-commands`. It
-  needs no API key, supports both Gemini and Claude models from `agy models`, and
-  rejects replies if the agent attempts tool calls. `command` names another
-  executable. Unlike `claude-cli`, `agy` saves conversation records in its CLI
-  history, and silently truncates stdin prompts between 180k and 220k chars, so
-  `fr judge` refuses prompts above 195k chars on `agy-cli` (use `claude-cli` or
-  an API provider for larger submissions such as `selector-provenance`). In a
-  panel, a judge that hits its size limit is skipped and recorded under
-  `skipped`; if no judge can handle the prompt, the trial fails loudly.
+  in an isolated sandboxed temp directory holding only `instruction.md`,
+  `rubric.md`, `submission/` and `tool_calls.txt`, with `--disable-slash-commands`.
+  Only read-only inspection tools (`read_file`, `view_file`, `grep_search`,
+  `find_by_name`, `list_dir`) are allowed; any MCP, shell or write tool call
+  aborts the verdict. It needs no API key and avoids dumping large files inline
+  (so `selector-provenance`'s 277 KB `design.md` runs cleanly without truncation).
+  Unlike `claude-cli`, `agy` saves conversation records in its CLI history.
 - `openai`: any OpenAI-compatible endpoint, including local llama-swap.
 - `static`: canned replies, for tests and dry runs.
 
@@ -127,9 +127,12 @@ Guards, whichever model judges:
 - **Versioning.** The judge version is `<id>+<setup digest>+<rubric digest>`.
   Editing the setup, the prompt or a rubric starts a new version, and verdicts from
   different versions are never combined.
-- **Input.** The submission is the verifier's saved files: the deliverable under
-  `verifier/artifacts/` or beside it. The judge also sees the instruction, the
-  rubric and the agent's tool calls. The agent's closing message is left out.
+- **Input.** For CLI judges (`claude-cli`, `agy-cli`), `fr judge` stages an
+  isolated temp directory holding only `instruction.md`, `rubric.md`,
+  `submission/` (the verifier's saved files) and `tool_calls.txt`, and sends a
+  short prompt so the judge reads/searches the files directly instead of pasting
+  them inline. HTTP API providers (`anthropic`, `openai`) receive them inline.
+  The agent's closing message is always left out.
 
 Calibration on 2026-12-19 used the 24 reference cases from
 `results/judge-references/` (176 items, all expected "yes") plus 7 negative cases
@@ -191,6 +194,15 @@ Ten of the 11 retained Qwen4 trials (`fitting-room-kap.36`) are scored with
 `selector-provenance__enu59wZ` (295k chars) exceeds `agy-cli`'s 195k limit.
 After fixing `grounded()` to ignore inline Markdown wrappers and search tool
 calls, `N18` moved from `6/8` to `7/8` and `N20` moved from `8/9` to `9/9`.
+
+Workspace-mode calibration on 2026-12-19 for `gemini-helium-medium-v1`
+(digest `41f65c2ae2e2`, all **31/31** cases, **0 skipped**, including
+`selector-provenance` at **100%**): **92.5%** (`210/227`, TPR **92.6%**, TNR
+**92.2%**, `κ = 0.798`). Five of the six unsupported-quote rejections were real
+verbatim passages joined with `...` ellipses (revealed by the new `quotes`
+field). `selector-provenance__enu59wZ` (`kap.36`) scored **4/6** in 27s, catching
+the exact refs-only miss (#1, #2). Note: the other 10 Qwen4 trials still hold
+verdicts from the earlier inline digest (`4f578fff36b7`) until re-scored.
 
 `configs/judges/dry-run.toml` runs the whole path offline with canned replies.
 Known-answer cases also hold verdicts for originals (expected "no" on the corrected
