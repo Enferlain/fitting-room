@@ -12,6 +12,7 @@ Harbor sandboxes.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import time
 import urllib.request
@@ -134,6 +135,49 @@ def adopt(profile: str, config_root: Path, work_dir: Path, listen: str = DEFAULT
     _state_file(work_dir, profile).parent.mkdir(parents=True, exist_ok=True)
     _state_file(work_dir, profile).write_text(state.to_json())
     return state
+
+
+def profile_gpus(cfg_path: Path) -> set[str]:
+    """GPU UUIDs pinned via CUDA_VISIBLE_DEVICES in a serving profile YAML."""
+    if not cfg_path.is_file():
+        return set()
+    return {
+        m.group(1).lower()
+        for m in re.finditer(r"CUDA_VISIBLE_DEVICES=(GPU-[0-9a-fA-F-]+)", cfg_path.read_text())
+    }
+
+
+def smoke_path(work_dir: Path, profile: str, harness: str) -> Path:
+    return work_dir / "serving" / "smoke" / f"{profile}--{harness}.json"
+
+
+def write_smoke(
+    work_dir: Path,
+    profile: str,
+    harness: str,
+    *,
+    passed: bool,
+    reason: str = "",
+    detail: dict | None = None,
+) -> Path:
+    path = smoke_path(work_dir, profile, harness)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    record = {"profile": profile, "harness": harness, "passed": passed, "reason": reason}
+    if detail:
+        record["detail"] = detail
+    path.write_text(json.dumps(record, indent=1) + "\n")
+    return path
+
+
+def read_smoke(work_dir: Path, profile: str, harness: str) -> dict | None:
+    path = smoke_path(work_dir, profile, harness)
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def serve_down(profile: str, work_dir: Path) -> bool:

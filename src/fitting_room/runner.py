@@ -259,12 +259,16 @@ def campaign_output_dir(results_root: Path, campaign_name: str, now: dt.datetime
     return results_root / campaign_name / stamp
 
 
-def _podman_tasks(tasks: list[Path], task_gpu: str | None) -> tuple[dict[Path, str | None], bool]:
+def _podman_tasks(
+    tasks: list[Path], task_gpu: str | None
+) -> tuple[dict[Path, str | None], bool, float]:
     selected = {}
     needs_gpu = False
+    max_vram_gb = 0.0
     for task in tasks:
         cfg = tomllib.loads((task / "task.toml").read_text())
         env = cfg.get("environment", {})
+        meta = cfg.get("metadata", {})
         repo = task_repo(task)
         img = env.get("docker_image")
         if not isinstance(img, str) or img not in BASE_IMAGE_NAMES:
@@ -285,11 +289,41 @@ def _podman_tasks(tasks: list[Path], task_gpu: str | None) -> tuple[dict[Path, s
             raise StoreError(f"{task}: fitting-room Podman currently requires a shared verifier")
         gpus = env.get("gpus", 0)
         validate_gpu(gpus, task_gpu)
-        needs_gpu |= bool(gpus)
+        if gpus:
+            needs_gpu = True
+            vram = meta.get("gpu_vram_gb") or env.get("gpu_vram_gb") or 0
+            if isinstance(vram, int | float):
+                max_vram_gb = max(max_vram_gb, float(vram))
         if task in selected:
             raise StoreError(f"Duplicate Podman task path: {task}")
         selected[task] = task_env(task) if repo is not None else None
-    return selected, needs_gpu
+    return selected, needs_gpu, max_vram_gb
+
+
+def check_gpu_split(campaign: Campaign, root: ConfigRoot, needs_gpu: bool) -> None:
+    """Refuse placing GPU tasks on the same GPU as a campaign's local serving profile."""
+    if not needs_gpu:
+        return
+    local_runs = [r for r in campaign.runs if r.is_local]
+    if not local_runs:
+        return
+    serving_gpu = campaign.config.gpu.serving_gpu
+    task_gpu = campaign.config.gpu.task_gpu
+    if serving_gpu and task_gpu and serving_gpu.lower() == task_gpu.lower():
+        raise StoreError(
+            f"Campaign [gpu] serving_gpu and task_gpu must differ ({task_gpu})"
+        )
+    if task_gpu:
+        from fitting_room.serving.launcher import profile_gpus
+
+        for run in local_runs:
+            if run.serving_profile:
+                pinned = profile_gpus(root.serving / f"{run.serving_profile}.yaml")
+                if task_gpu.lower() in pinned:
+                    raise StoreError(
+                        f"run '{run.name}': serving profile '{run.serving_profile}' uses "
+                        f"task_gpu {task_gpu}; pick a separate GPU for serving vs tasks"
+                    )
 
 
 #: z.ai plan limit (user, standing rule): never more than 2 concurrent GLM sessions.
@@ -345,7 +379,19 @@ def run_campaign(
             )
     if endpoint_check is None:
         from fitting_room.serving.launcher import endpoint_up as endpoint_check
+    work = work_dir or results_root.parent / "work"
+    from fitting_room.serving.launcher import read_smoke
+
+    active_runs: list[RunConfig] = []
     for run in campaign.runs:
+        if run.is_local and run.serving_profile:
+            smoke = read_smoke(work, run.serving_profile, run.harness)
+            if smoke is not None and not smoke.get("passed"):
+                reason = smoke.get("reason") or "failed smoke gate"
+                print(f"skipping run '{run.name}': smoke gate failed ({reason})")
+                continue
+        active_runs.append(run)
+    for run in active_runs:
         if not run.is_local:
             continue
         listen = run.local_listen
@@ -358,17 +404,22 @@ def run_campaign(
             problems.append(f"run '{run.name}': local endpoint {listen} is not up ({hint})")
     if problems:
         raise ConfigError(problems)
+    if not active_runs:
+        return []
 
     with ExitStack() as leases:
-        work = work_dir or results_root.parent / "work"
         try:
             task_gpu = campaign.config.gpu.task_gpu
-            podman_tasks, needs_gpu = _podman_tasks(campaign.task_dirs, task_gpu)
+            podman_tasks, needs_gpu, max_vram_gb = _podman_tasks(campaign.task_dirs, task_gpu)
+            check_gpu_split(campaign, root, needs_gpu)
             host_env = podman_host_env()
             store = check_storage(root.path.parent / "tasks", results_root, host_env)["FR_STORE"]
             wsl_path(work, "work")
             if needs_gpu and task_gpu is not None:
-                check_task_gpu(task_gpu, host_env)
+                if max_vram_gb > 0:
+                    check_task_gpu(task_gpu, host_env, min_vram_gb=max_vram_gb)
+                else:
+                    check_task_gpu(task_gpu, host_env)
             leases.enter_context(store_lock(store, exclusive=False))
             benchmark = {
                 env: ensure_environment(env, store, root.path / "repos")
@@ -379,7 +430,7 @@ def run_campaign(
                     repo, _ = split_env(env)
                     with snapshot_lock(task / "environment", exclusive=False):
                         mounts = cache_mounts(task / "environment/repo", repo, benchmark[env])
-                    for run in campaign.runs:
+                    for run in active_runs:
                         parent = results_root / campaign.config.name / run.name
                         validate_cache_paths(Path(seed), mounts, parent)
             podman_jobs = {
@@ -388,7 +439,7 @@ def run_campaign(
                     "task_gpu": task_gpu,
                     **_run_mounts(run, toolkits[run.name], store),
                 }
-                for run in campaign.runs
+                for run in active_runs
             }
         except (ValueError, MaterializeError, OSError) as exc:
             raise ConfigError([str(exc)]) from exc
@@ -396,7 +447,7 @@ def run_campaign(
         out_dir = campaign_output_dir(results_root, campaign.config.name, now)
         out_dir.mkdir(parents=True, exist_ok=False)
         results = []
-        for run in campaign.runs:
+        for run in active_runs:
             toolkit = toolkits[run.name]
             options = podman_jobs[run.name]
             job_dir = out_dir / run.name

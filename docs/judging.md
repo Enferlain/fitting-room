@@ -108,6 +108,7 @@ medium effort through `agy-cli`.
 | Command | What it does |
 |---|---|
 | `fr judge run <setup> <results...>` | Judges every trial whose task has `tests/rubric.md` and writes `judge/<setup id>.json` in the trial |
+| `fr judge show <results...>` | Prints saved verdicts, quotes, grounding reasons and judge comments (`note`) in readable form |
 | `fr judge cases <out> <results...>` | Builds known-answer cases from oracle runs: each task's reference must earn "yes" on every item |
 | `fr judge calibrate <setup> <cases...>` | Runs the setup on one or more known-answer case directories (e.g. positive + negative sets together), records oversized cases as `skipped`, reports agreement per case and item, and records the result in `work/judge-calibration/` |
 | `fr report <results...>` | Adds a rubric section per judge version, marked provisional unless that exact setup passed calibration |

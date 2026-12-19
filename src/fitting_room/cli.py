@@ -347,6 +347,42 @@ def judge_calibrate(
     typer.echo(f"{chosen.id}: agreement {record['agreement']} -> {outcome} ({out})")
 
 
+@judge_app.command("show")
+def judge_show(
+    paths: list[Path] = typer.Argument(..., help="Trial or result directories to inspect"),
+    setup: str | None = typer.Option(None, help="Only show verdicts from this setup id"),
+) -> None:
+    """Print saved rubric verdicts, quotes and judge comments in readable form."""
+    import json
+
+    from fitting_room.scoring.trial import trial_dirs
+
+    shown = 0
+    for trial in trial_dirs(paths):
+        files = sorted((trial / "judge").glob(f"{setup}.json" if setup else "*.json"))
+        for path in files:
+            data = json.loads(path.read_text())
+            typer.echo(
+                f"\n=== {trial.name} [{data['judge_version']}] "
+                f"{data['yes']}/{data['counted']} yes ({data['split']} split) ==="
+            )
+            raw = data.get("raw") or {}
+            for num, item in data.get("items", {}).items():
+                typer.echo(f"  {num}. {item['verdict'].upper()} — {item['question']}")
+                if item.get("reasons"):
+                    typer.echo(f"     reason: {'; '.join(f'{k}: {v}' for k, v in item['reasons'].items())}")
+                for judge_name, replies in raw.items():
+                    entry = replies.get(num) or {}
+                    if entry.get("quote"):
+                        typer.echo(f"     [{judge_name}] quote: {entry['quote']}")
+                    if entry.get("note"):
+                        typer.echo(f"     [{judge_name}] note: {entry['note']}")
+            shown += 1
+    if not shown:
+        typer.echo("no saved judge verdicts found", err=True)
+        raise typer.Exit(1)
+
+
 @task_app.command("hydrate")
 def task_hydrate(
     task_dir: Path = typer.Argument(..., help="External task directory (<id>-<slug>)"),
@@ -571,6 +607,91 @@ def serve_down_cmd(
     from fitting_room.serving.launcher import serve_down
 
     typer.echo(f"{profile} stopped" if serve_down(profile, repo_root / "work") else "not up")
+
+
+@serve_app.command("smoke")
+def serve_smoke_cmd(
+    profile: str,
+    harness: str = typer.Argument(..., help="Harness to test (codex, opencode, hermes, ...)"),
+    model: str | None = typer.Option(None, help="Model id (defaults to first model in profile)"),
+    version: str | None = typer.Option(None, help="Pinned harness version"),
+    effort: str = typer.Option("medium", help="Reasoning effort"),
+    listen: str = typer.Option(DEFAULT_LOCAL_LISTEN, help="host:port for the serving profile"),
+    repo_root: Path = typer.Option(Path("."), help="fitting-room repo root"),
+    results: Path = typer.Option(Path("results"), help="Results root"),
+) -> None:
+    """Run spikes/hello through one (profile, harness) pair and record the smoke gate."""
+    import re
+
+    from fitting_room.config import Campaign, CampaignConfig, ConfigRoot, RunConfig, TaskSelector
+    from fitting_room.outcomes import Status, classify
+    from fitting_room.runner import run_campaign
+    from fitting_room.serving.launcher import endpoint_up, write_smoke
+
+    cfg_root = ConfigRoot(repo_root / "configs")
+    cfg_path = cfg_root.serving / f"{profile}.yaml"
+    if not cfg_path.is_file():
+        typer.echo(f"error: no serving profile {cfg_path}", err=True)
+        raise typer.Exit(1)
+    if not endpoint_up(listen):
+        write_smoke(repo_root / "work", profile, harness, passed=False,
+                    reason=f"endpoint {listen} not up")  # fmt: skip
+        typer.echo(f"{profile} + {harness}: FAIL (endpoint {listen} not up)", err=True)
+        raise typer.Exit(1)
+    if not model:
+        match = re.search(r'^\s+"?([^":\s]+)"?:\s*$', cfg_path.read_text(), re.MULTILINE)
+        model_block = re.search(r"^models:\s*\n\s+\"?([^\":\s]+)\"?:", cfg_path.read_text(), re.M)
+        model = model_block.group(1) if model_block else (match.group(1) if match else None)
+    if not model:
+        typer.echo("error: could not infer model from profile; pass --model", err=True)
+        raise typer.Exit(1)
+    if not version:
+        # Reuse the first matching run config's pinned version if present.
+        import tomllib
+
+        for p in sorted(cfg_root.runs.glob("*.toml")):
+            raw = tomllib.loads(p.read_text())
+            if raw.get("harness") == harness and raw.get("harness_version"):
+                version = raw["harness_version"]
+                break
+    if not version:
+        typer.echo(f"error: no pinned version found for {harness}; pass --version", err=True)
+        raise typer.Exit(1)
+    run = RunConfig(
+        name=f"smoke-{profile}-{harness}",
+        harness=harness,  # type: ignore[arg-type]
+        harness_version=version,
+        model=model if "/" in model else f"local/{model}",
+        effort=effort,
+        serving_profile=profile,
+    )
+    campaign = Campaign(
+        config=CampaignConfig(
+            name=f"serve-smoke-{profile}-{harness}",
+            runs=[run.name],
+            repeats=1,
+            n_concurrent_trials=1,
+            tasks=TaskSelector(include=["spikes/hello"]),
+        ),
+        runs=[run],
+        task_dirs=[repo_root / "spikes/hello"],
+    )
+    try:
+        jobs = run_campaign(campaign, results, cfg_root, work_dir=repo_root / "work")
+    except Exception as exc:
+        write_smoke(repo_root / "work", profile, harness, passed=False, reason=str(exc))
+        typer.echo(f"{profile} + {harness}: FAIL ({exc})", err=True)
+        raise typer.Exit(1) from None
+    import json
+
+    trial_results = list(jobs[0].job_dir.glob("*/result.json")) if jobs else []
+    outcome = classify(json.loads(trial_results[0].read_text())) if trial_results else None
+    passed = outcome is not None and outcome.status == Status.PASS
+    reason = "" if passed else (outcome.exception_type or outcome.status.value if outcome else "no trial")
+    path = write_smoke(repo_root / "work", profile, harness, passed=passed, reason=reason)
+    typer.echo(f"{profile} + {harness}: {'PASS' if passed else f'FAIL ({reason})'} ({path})")
+    if not passed:
+        raise typer.Exit(1)
 
 
 if __name__ == "__main__":

@@ -84,11 +84,15 @@ def check_storage(tasks: Path, results: Path, host_env: dict[str, str]) -> dict[
     return paths
 
 
-def check_task_gpu(uuid: str, host_env: dict[str, str]) -> None:
-    """Check that the selected WSL GPU UUID is present before provisioning."""
+def check_task_gpu(uuid: str, host_env: dict[str, str], min_vram_gb: float = 0) -> None:
+    """Check that the selected WSL GPU UUID is present (and large enough) before provisioning."""
     try:
         inventory = subprocess.run(
-            ["/usr/lib/wsl/lib/nvidia-smi", "--query-gpu=uuid", "--format=csv,noheader"],
+            [
+                "/usr/lib/wsl/lib/nvidia-smi",
+                "--query-gpu=uuid,memory.total",
+                "--format=csv,noheader,nounits",
+            ],
             env={**local_podman_env(), **host_env},
             check=True,
             capture_output=True,
@@ -97,5 +101,19 @@ def check_task_gpu(uuid: str, host_env: dict[str, str]) -> None:
         )
     except (OSError, subprocess.SubprocessError) as exc:
         raise StoreError(f"Cannot enumerate WSL GPUs for campaign [gpu] task_gpu: {exc}") from exc
-    if uuid.lower() not in {line.strip().lower() for line in inventory.stdout.splitlines()}:
+    gpus = {}
+    for line in inventory.stdout.splitlines():
+        parts = [p.strip() for p in line.split(",")]
+        if parts and parts[0]:
+            try:
+                gpus[parts[0].lower()] = float(parts[1]) if len(parts) > 1 else None
+            except ValueError:
+                gpus[parts[0].lower()] = None
+    key = uuid.lower()
+    if key not in gpus:
         raise StoreError(f"Campaign [gpu] task_gpu {uuid} is missing from the WSL GPU inventory")
+    if min_vram_gb > 0 and gpus[key] is not None and gpus[key] < min_vram_gb * 1024:
+        raise StoreError(
+            f"Campaign [gpu] task_gpu {uuid} has {gpus[key] / 1024:.1f} GiB VRAM, "
+            f"below required {min_vram_gb:g} GiB"
+        )

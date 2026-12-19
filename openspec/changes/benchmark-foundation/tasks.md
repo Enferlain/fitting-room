@@ -37,9 +37,9 @@
 
 - [x] 5.1 Implement `fr serve up|down <profile>` launching a standalone llama-swap config on port 18080 with explicit `CUDA_VISIBLE_DEVICES`, and verify the everyday llama-swap config file's checksum is unchanged after up/down
 - [x] 5.2 Write the first serving profile for one local coding model on the 3090, and verify `/v1/models` lists it from inside a sandbox via `host.docker.internal:18080`
-- [ ] 5.3 Implement the smoke gate (`fr serve smoke <profile> <harness>`: one-tool Harbor task run through the real harness), wire it into `fr run` so a failing pair is skipped with a reason, and verify with a deliberately broken profile (no `--jinja`) that it is skipped
+- [ ] 5.3 Implement the smoke gate (`fr serve smoke <profile> <harness>`: one-tool Harbor task run through the real harness), wire it into `fr run` so a failing pair is skipped with a reason, and verify with a deliberately broken profile (no `--jinja`) that it is skipped (Partly: `fr serve smoke`, smoke record helpers, and `fr run` skip wiring implemented with unit tests; live broken-profile check against real llama-swap not yet run.)
 - [ ] 5.4 Pass the smoke gate with Codex, Claude Code and OpenCode against the profile from 5.2, and record which protocol each used in `docs/harnesses.md`
-- [ ] 5.5 Enforce the campaign GPU split (serving GPU versus task GPU, VRAM check against task `gpu_vram_gb`), and verify with a test campaign that a GPU task is not placed on the serving GPU
+- [x] 5.5 Enforce the campaign GPU split (serving GPU versus task GPU, VRAM check against task `gpu_vram_gb`), and verify with a test campaign that a GPU task is not placed on the serving GPU (Done: `check_gpu_split()` rejects `serving_gpu == task_gpu` and collisions with profile `CUDA_VISIBLE_DEVICES` UUIDs; `check_task_gpu()` verifies `gpu_vram_gb` via `nvidia-smi`; covered in `tests/test_serving_and_gpu.py`.)
 
 ## 6. Session miner
 

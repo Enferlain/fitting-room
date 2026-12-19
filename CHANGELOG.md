@@ -4,6 +4,16 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Enforced campaign GPU split and VRAM checks (benchmark-foundation 5.5):
+  `check_gpu_split()` rejects `serving_gpu == task_gpu` and collisions with a
+  serving profile's `CUDA_VISIBLE_DEVICES` UUIDs, and `check_task_gpu()` checks
+  `[metadata] gpu_vram_gb` against `nvidia-smi` memory.
+- Added the local serving smoke gate (`fr serve smoke <profile> <harness>`,
+  benchmark-foundation 5.3): records pass/fail under `work/serving/smoke/` and
+  `fr run` skips local runs with a failing smoke record (live broken-profile
+  verification against llama-swap still pending).
+- Added `fr judge show <paths...>` to display saved rubric verdicts, quotes,
+  grounding reasons and judge comments (`note`) in readable text.
 - Recorded rejected quote text under `quotes` on `fr judge calibrate`
   mismatches and re-ran combined `gemini-helium-medium-v1` calibration after
   the `grounded()` fix: **95.5%** (211/221, TPR 95.9%, TNR 94.1%, κ=0.876,
