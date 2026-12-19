@@ -4,6 +4,15 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Organized `docs/`.
+  - Added an index (`docs/README.md`).
+  - Moved the four research notes into `docs/research/` with plain file names.
+  - Moved an untracked copy of the private external-task audit out of `docs/` into
+    the gitignored `work/domain-tasks/archive/`.
+  - Added a plan for connecting existing public benchmarks
+    ([public-benchmarks.md](docs/public-benchmarks.md), fitting-room-kap.65), and a
+    bead for the arm experiments from the persona/memory research note
+    (fitting-room-kap.66).
 - Added `fr judge` with the judge as configuration (benchmark-foundation 8.2).
   - **Setups.** A setup in `configs/judges/` lists one or more judges, each with a
     provider (Anthropic, any OpenAI-compatible endpoint including local llama-swap,

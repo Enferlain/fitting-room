@@ -65,7 +65,8 @@ passes. Human labelling then shrinks to spot checks of disagreements, instead of
 ## Decisions needed
 
 - **Judge models.** Only z.ai (GLM) and local Qwen models are configured, so the
-  judge needs a third family. That means a hosted Claude, GPT or Gemini (an API key),
+  judge needs a third family. The benchmark never uses GPT or Claude as agents
+  (harnesses.md), so either is cross-family for every trial. That means a hosted Claude, GPT or Gemini (an API key),
   or a local model of another family such as Gemma or Llama, which is cheaper but
   weaker.
 - **One judge or a panel.**

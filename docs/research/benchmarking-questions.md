@@ -1,6 +1,6 @@
 # Research notes: benchmarking coding agents on your own repos and hardware
 
-Compiled 2026-11-16 from web research. Version-specific claims (especially Q9) go stale quickly. Q1 (framework comparison: Harbor, Inspect AI, OpenHands, newer options) is in the Claude Doc "Frameworks for benchmarking coding-agent CLIs in containers": https://claude.ai/artifact/JP61E7vTnAJYi3ZV36ZT78
+Compiled 2026-11-16 from web research. Version-specific claims (especially Q9) go stale quickly. Q1 (framework comparison: Harbor, Inspect AI, OpenHands, newer options) is in [benchmarking-frameworks.md](benchmarking-frameworks.md) (also a Claude Doc: https://claude.ai/artifact/JP61E7vTnAJYi3ZV36ZT78)
 
 ## Contents
 - Q2. Custom sandbox backends and new agent adapters in Harbor
