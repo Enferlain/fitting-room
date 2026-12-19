@@ -3,15 +3,20 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from fitting_room.scoring.grounded import (
     _normalize_comparative,
+    _validate_solo,
     discover_trials,
+    eval_digest,
     evaluate_trial,
     extract_historical_baseline,
     extract_trial_attempt,
     prompt_digest,
 )
-from fitting_room.scoring.judge import load_setup
+from fitting_room.scoring.judge import JudgeError, load_setup
+from fitting_room.scoring.report import render
 
 
 def _make_task(root: Path, name: str = "demo-task") -> Path:
@@ -39,6 +44,7 @@ def _make_trial(root: Path, trial_name: str = "demo-task__abc1234") -> Path:
     (trial / "agent").mkdir(parents=True)
     (trial / "result.json").write_text('{"verifier_result": {"rewards": {"reward": 1.0}}}\n')
     (trial / "verifier" / "reward.txt").write_text("1\n")
+    (trial / "verifier" / "test-stdout.txt").write_text("1 passed\n")
     traj = {
         "steps": [
             {
@@ -64,12 +70,13 @@ def _make_trial(root: Path, trial_name: str = "demo-task__abc1234") -> Path:
     return trial
 
 
-def test_extract_trial_attempt_reconstructs_diff_and_trace(tmp_path: Path) -> None:
+def test_extract_trial_attempt_reconstructs_diff_and_marks_source(tmp_path: Path) -> None:
     task_dir = _make_task(tmp_path)
     trial = _make_trial(tmp_path)
     out = tmp_path / "attempt"
-    ok = extract_trial_attempt(trial, task_dir / "environment/repo", out)
+    ok, source = extract_trial_attempt(trial, task_dir / "environment/repo", out)
     assert ok
+    assert source == "trajectory_reconstructed"
     patch = (out / "changes.patch").read_text()
     assert "-    return 'hi'" in patch
     assert "+    return 'hello'" in patch
@@ -77,7 +84,7 @@ def test_extract_trial_attempt_reconstructs_diff_and_trace(tmp_path: Path) -> No
     assert "Updated greet" in (out / "final_response.md").read_text()
 
 
-def test_extract_historical_baseline_heredoc_and_explicit(tmp_path: Path) -> None:
+def test_extract_historical_baseline_distinguishes_sources(tmp_path: Path) -> None:
     task_dir = _make_task(tmp_path, "doc-task")
     (task_dir / "solution" / "fix.patch").unlink()
     (task_dir / "solution" / "solve.sh").write_text(
@@ -85,20 +92,29 @@ def test_extract_historical_baseline_heredoc_and_explicit(tmp_path: Path) -> Non
         encoding="utf-8",
     )
     out = tmp_path / "hist1"
-    ok, notes = extract_historical_baseline(task_dir, out)
-    assert ok and notes is None
+    ok, bsrc, notes = extract_historical_baseline(task_dir, out)
+    assert ok and bsrc == "solution_fallback" and notes is None
     assert "Hello world." in (out / "answer.md").read_text()
 
-    # Explicit baseline/ takes precedence and carries context_notes.md
+    # Explicit baseline/ takes precedence and records baseline_source="historical"
     base = task_dir / "baseline"
     base.mkdir()
     (base / "answer.md").write_text("Verbatim historical answer.\n", encoding="utf-8")
     (base / "context_notes.md").write_text("Original prompt had no citation rule.\n", encoding="utf-8")
     out2 = tmp_path / "hist2"
-    ok2, notes2 = extract_historical_baseline(task_dir, out2)
-    assert ok2
+    ok2, bsrc2, notes2 = extract_historical_baseline(task_dir, out2)
+    assert ok2 and bsrc2 == "historical"
     assert "Verbatim historical answer." in (out2 / "answer.md").read_text()
     assert notes2 and "citation rule" in notes2
+
+
+def test_strict_verdict_validation_rejects_malformed() -> None:
+    with pytest.raises(JudgeError, match="invalid overall_rating"):
+        _validate_solo({"overall_rating": "Great", "trust_rating": "Trustworthy"})
+    with pytest.raises(JudgeError, match="invalid trust_rating"):
+        _validate_solo({"overall_rating": "Strong", "trust_rating": "Mostly"})
+    with pytest.raises(JudgeError, match="invalid comparative verdict"):
+        _normalize_comparative({"verdict": "Tie"}, setup_is_a=True)
 
 
 def test_normalize_comparative_both_orders() -> None:
@@ -119,8 +135,8 @@ def test_normalize_comparative_both_orders() -> None:
     assert as_b["where_historical_is_better"] == ["x"]
 
 
-def test_evaluate_trial_static_end_to_end_and_cache(tmp_path: Path) -> None:
-    _make_task(tmp_path)
+def test_evaluate_trial_static_end_to_end_and_cache_invalidation(tmp_path: Path) -> None:
+    task_dir = _make_task(tmp_path)
     trial = _make_trial(tmp_path)
 
     responses = tmp_path / "responses.json"
@@ -156,10 +172,56 @@ def test_evaluate_trial_static_end_to_end_and_cache(tmp_path: Path) -> None:
     assert out == trial / "grounded" / "static-v1.json"
     data = json.loads(out.read_text())
     assert data["prompt_digest"] == prompt_digest()
+    assert data["eval_digest"] == eval_digest(judge, task_dir)
     assert data["solo"]["overall_rating"] == "Strong"
-    assert data["solo"]["trust_rating"] == "Trustworthy"
+    assert data["solo"]["deliverable_source"] == "trajectory_reconstructed"
+    assert data["solo"]["has_verifier_evidence"] is True
     assert data["comparative"]["verdict"] == "comparable"
+    assert data["comparative"]["baseline_source"] == "solution_fallback"
+
+    # Adding hindsight_notes.md invalidates eval_digest
+    old_digest = data["eval_digest"]
+    (task_dir / "hindsight_notes.md").write_text("Check edge case X.\n", encoding="utf-8")
+    assert eval_digest(judge, task_dir) != old_digest
 
     # Discover skips oracle/nop and finds our trial
     found = discover_trials([tmp_path / "results"])
     assert found == [trial.resolve()]
+
+
+def test_report_separates_historical_and_fallback_baselines_and_relabels_pass_rate() -> None:
+    base_score = {
+        "trial": "t1__a",
+        "run": "r1",
+        "config": {"model": "qwen4", "harness": "opencode-v2"},
+        "task": {"name": "t1", "version": "1.0.0", "grading": "judge_only"},
+        "correctness": {"status": "pass", "reward": 1.0, "checks": {}, "exception": None},
+        "limits": {"agent_timeout": False, "turn_limit": False},
+        "cost_usd": 0.0,
+        "tokens": {"input": 100, "output": 50},
+        "time_sec": {"agent": 10.0},
+        "turns": 2,
+        "tool_calls": {"total": 2, "failed": 0, "repeated_identical": 0},
+        "verified_before_finishing": True,
+        "grounded": [
+            {
+                "evaluator": "helium+abc",
+                "overall_rating": "Strong",
+                "trust_rating": "Trustworthy",
+                "major_issues": 0,
+                "verdict": "setup_clearly_better",
+                "baseline_source": "historical",
+            }
+        ],
+    }
+    s2 = json.loads(json.dumps(base_score))
+    s2["trial"] = "t2__b"
+    s2["task"]["name"] = "t2"
+    s2["grounded"][0]["baseline_source"] = "solution_fallback"
+    s2["grounded"][0]["verdict"] = "historical_slightly_better"
+
+    md = render([base_score, s2])
+    assert "Verifier pass rate" in md
+    assert "vs Historical (B/C/W)" in md
+    assert "vs Fallback ref (B/C/W)" in md
+    assert "| 1 / 0 / 0 | 0 / 0 / 1 |" in md

@@ -2,6 +2,31 @@
 
 Landed progress, newest first. Planning and task status live under `openspec/changes/`.
 
+## 2026-12-20
+
+- Completed bounded grounded-evaluator and deterministic task/verifier fixes
+  (`fitting-room-vzn.5`, `fitting-room-vzn.6`, closing `fitting-room-vzn`):
+  - `src/fitting_room/scoring/grounded.py`: recorded `baseline_source`
+    (`historical` vs `solution_fallback`) and `deliverable_source`
+    (`verifier_archive` vs `trajectory_reconstructed`, with explicit workspace
+    manifest notes), attached `verifier_evidence/` logs to Pass 1 (Solo) as
+    supporting evidence while keeping Pass 2 blinded, instructed evaluators to
+    distinguish verified contradictions from missing/truncated evidence, fixed
+    cache invalidation via `eval_digest()` (prompt + model + notes + baseline),
+    and strictly validated ratings/verdicts (rejecting malformed values instead
+    of silently defaulting to `comparable`).
+  - `src/fitting_room/scoring/report.py` & `trial.py`: relabeled the mechanical
+    column to `Verifier pass rate` with a clarifying note on `judge_only`
+    delivery checks, and split grounded comparative reporting into separate
+    `vs Historical (B/C/W)` and `vs Fallback ref (B/C/W)` columns.
+  - Fixed known personal task/verifier defects: skipped 8 undocumented
+    `bitwise_left_shift` cases in `signed-overflow-wrap/tests/verify.py`, held
+    duplicate `selector-standalone-delta` (`status = "hold"`), fixed
+    `narrow-integer-timing` metadata (`grading = "judge_only"`), rejected empty
+    `{}` JSON in `narrow-integer-timing/tests/verify.py` (+ added single-GPU
+    `hindsight_notes.md`), and required non-empty `reason` in
+    `review-findings-triage/tests/verify.py`.
+
 ## 2026-12-19
 
 - Added repo- and tool-trace-grounded evaluation for the personal task track

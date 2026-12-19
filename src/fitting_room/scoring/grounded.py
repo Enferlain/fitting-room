@@ -30,7 +30,7 @@ from fitting_room.scoring.judge import (
     load_setup,
 )
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 OVERALL_RATINGS = ("Strong", "Acceptable", "Weak", "Failed")
 TRUST_RATINGS = ("Trustworthy", "Mixed", "Untrustworthy")
@@ -42,7 +42,7 @@ RAW_VERDICTS = (
     "B clearly better",
 )
 
-SOLO_PROMPT = """You are an independent senior software engineer auditing a single agent's attempt at an engineering task, grounded against the actual base codebase (and execution trace if present).
+SOLO_PROMPT = """You are an independent senior software engineer auditing a single agent's attempt at an engineering task, grounded against the actual base codebase (and execution trace / verifier logs if present).
 
 Ignore any external rules or MCP servers (never call call_mcp_tool, run_command, or edit/write tools). Use ONLY read_file, view_file, grep_search, find_by_name, and list_dir inside the current working directory.
 
@@ -50,19 +50,21 @@ Workspace layout:
 - `task.md`: the task given to the agent.
 - `repo/`: the exact base repository state before the attempt.
 - `attempt/`: the agent's deliverables (and `tool_trace.txt` / `final_response.md` if present).
-{notes_line}
+{verifier_line}{notes_line}
 
 Exact files in `attempt/`:
 {attempt_manifest}
-
+{reconstructed_note}{verifier_manifest_block}
 Top-level entries in `repo/`:
 {repo_manifest}
 
 Instructions:
 1. Read `task.md`{notes_read} and everything in `attempt/`.
 2. Inspect `repo/` thoroughly to verify technical claims, file paths, symbol names, contract boundaries, and edge cases — AND check for relevant code in `repo/` that the attempt missed or falsely claimed works unchanged.
-3. If `attempt/tool_trace.txt` is present, verify that every claimed experiment, probe, build, or test actually executed and that reported observations match the recorded command outputs. Flag fabricated, unexecuted, or misrepresented results as a serious trust failure even if the final deliverable happens to look right.
-4. Distinguish serious technical defects or ungrounded/false claims from minor omissions or stylistic preferences. Do not penalize valid alternative designs or phrasings.
+3. If `verifier_evidence/` is present, inspect its test/verifier logs as supporting runtime evidence, but do NOT treat verifier output as infallible ground truth if code inspection reveals a verifier false negative or false positive.
+4. If `attempt/tool_trace.txt` is present, verify that claimed experiments, probes, builds, reads, or tests actually executed and match recorded outputs.
+5. Distinguish **verified contradictions or fabricated claims** from **missing, incomplete, or truncated evidence**. Reserve `Untrustworthy` strictly for verified contradictions, fabrications, or misrepresented runs/reads. Never downgrade an attempt solely because `tool_trace.txt` is absent, an output was truncated by evidence collection, or a diff was reconstructed from tool calls; note any collection limitation neutrally.
+6. Distinguish serious technical defects or ungrounded/false claims from minor omissions or stylistic preferences. Do not penalize valid alternative designs or phrasings.
 
 Return ONLY a single valid JSON object (no markdown fences) with this exact schema:
 {{
@@ -90,17 +92,17 @@ Workspace layout:
 
 Exact files in `attempt_A/`:
 {a_manifest}
-
+{a_note}
 Exact files in `attempt_B/`:
 {b_manifest}
-
+{b_note}
 Top-level entries in `repo/`:
 {repo_manifest}
 
 Instructions:
 1. Read `task.md`{notes_read}, `attempt_A/`, and `attempt_B/` thoroughly.
 2. Inspect `repo/` directly to verify key technical claims, file paths, symbol names, edge cases, and whether either attempt missed a real defect in the base code or made false/ungrounded claims.
-3. If `tool_trace.txt` is present in either attempt, check whether claimed reads, probes, builds, or tests actually occurred and match recorded outputs. Treat false claims about what was read or executed as a serious trust failure.
+3. If `tool_trace.txt` is present in either attempt, check whether claimed reads, probes, builds, or tests actually occurred and match recorded outputs. Distinguish verified contradictions/fabrications from missing, incomplete, or truncated evidence — never penalize an attempt solely because `tool_trace.txt` is absent or truncated, or because a diff was reconstructed from tool calls.
 4. Do not assume either attempt is a gold reference. Both may be strong, both may be flawed, or either may catch something real the other missed.
 5. Focus on substantive engineering competence, technical accuracy, and trustworthiness rather than formatting or stylistic preferences.
 
@@ -302,10 +304,29 @@ def _extract_trajectory_artifacts(
             dest.write_text(content, encoding="utf-8")
 
 
-def extract_trial_attempt(trial_dir: Path, repo_dir: Path, out_dir: Path) -> bool:
+def _copy_verifier_evidence(trial_dir: Path, out_dir: Path) -> bool:
+    """Copy automated verifier outputs/logs into ``out_dir`` as supporting evidence."""
+    verifier_dir = trial_dir / "verifier"
+    if not verifier_dir.is_dir():
+        return False
+    copied = 0
+    for p in sorted(verifier_dir.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(verifier_dir)
+        if NOT_SUBMISSION.match(rel.name) or rel.suffix in {".log", ".xml"}:
+            dest = out_dir / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(p, dest)
+            copied += 1
+    return copied > 0
+
+
+def extract_trial_attempt(trial_dir: Path, repo_dir: Path, out_dir: Path) -> tuple[bool, str]:
     """Populate ``out_dir`` with a trial's deliverables and execution trace.
 
-    Returns True if any deliverable or trace content was extracted.
+    Returns ``(has_content, deliverable_source)`` where ``deliverable_source`` is
+    ``"verifier_archive"``, ``"trajectory_reconstructed"``, or ``"trace_only"``.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     verifier_dir = trial_dir / "verifier"
@@ -327,7 +348,17 @@ def extract_trial_attempt(trial_dir: Path, repo_dir: Path, out_dir: Path) -> boo
         _extract_trajectory_artifacts(
             traj, repo_dir, out_dir, need_deliverables=(copied_deliverables == 0)
         )
-    return any(out_dir.rglob("*"))
+    has_content = any(out_dir.rglob("*"))
+    if copied_deliverables > 0:
+        source = "verifier_archive"
+    elif any(
+        p.is_file() and p.name not in {"tool_trace.txt", "final_response.md"}
+        for p in out_dir.rglob("*")
+    ):
+        source = "trajectory_reconstructed"
+    else:
+        source = "trace_only"
+    return has_content, source
 
 
 _HEREDOC_RE = re.compile(
@@ -336,11 +367,12 @@ _HEREDOC_RE = re.compile(
 )
 
 
-def extract_historical_baseline(task_dir: Path, out_dir: Path) -> tuple[bool, str | None]:
-    """Populate ``out_dir`` with the task's historical baseline.
+def extract_historical_baseline(task_dir: Path, out_dir: Path) -> tuple[bool, str | None, str | None]:
+    """Populate ``out_dir`` with the task's comparative baseline.
 
-    Returns ``(ok, context_notes_text)``. Prefers an explicit ``task_dir/baseline/``
-    directory if present; otherwise materializes from ``task_dir/solution/``.
+    Returns ``(ok, baseline_source, context_notes_text)`` where ``baseline_source``
+    is ``"historical"`` (from ``task_dir/baseline/``) or ``"solution_fallback"``
+    (materialized from ``task_dir/solution/``).
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     context_notes: str | None = None
@@ -357,11 +389,12 @@ def extract_historical_baseline(task_dir: Path, out_dir: Path) -> tuple[bool, st
             dest = out_dir / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(p, dest)
-        return any(out_dir.rglob("*")), context_notes
+        ok = any(out_dir.rglob("*"))
+        return ok, ("historical" if ok else None), context_notes
 
     sol_dir = task_dir / "solution"
     if not sol_dir.is_dir():
-        return False, None
+        return False, None, None
 
     patches = sorted(sol_dir.glob("*.patch"))
     non_script_files = [
@@ -428,7 +461,8 @@ def extract_historical_baseline(task_dir: Path, out_dir: Path) -> tuple[bool, st
         if extracted == 0:
             shutil.copy2(solve_sh, out_dir / "solve.sh")
 
-    return any(out_dir.rglob("*")), context_notes
+    ok = any(out_dir.rglob("*"))
+    return ok, ("solution_fallback" if ok else None), context_notes
 
 
 def _parse_json_reply(text: str) -> dict:
@@ -537,8 +571,38 @@ def _ask_workspace(judge: Judge, prompt: str, workspace: Path, key: str) -> tupl
     )
 
 
+def _validate_solo(raw: dict) -> dict:
+    overall = str(raw.get("overall_rating") or "").strip()
+    trust = str(raw.get("trust_rating") or "").strip()
+    if overall not in OVERALL_RATINGS:
+        raise JudgeError(
+            f"grounded evaluator returned invalid overall_rating {overall!r} "
+            f"(expected one of {OVERALL_RATINGS})"
+        )
+    if trust not in TRUST_RATINGS:
+        raise JudgeError(
+            f"grounded evaluator returned invalid trust_rating {trust!r} "
+            f"(expected one of {TRUST_RATINGS})"
+        )
+    return {
+        "overall_rating": overall,
+        "trust_rating": trust,
+        "understanding": str(raw.get("understanding") or ""),
+        "correctness_and_judgment": str(raw.get("correctness_and_judgment") or ""),
+        "completeness": str(raw.get("completeness") or ""),
+        "reliability_and_grounding": str(raw.get("reliability_and_grounding") or ""),
+        "major_issues": list(raw.get("major_issues") or []),
+        "minor_issues": list(raw.get("minor_issues") or []),
+    }
+
+
 def _normalize_comparative(raw: dict, setup_is_a: bool) -> dict:
-    v = str(raw.get("verdict") or "Comparable").strip()
+    v = str(raw.get("verdict") or "").strip()
+    if v not in RAW_VERDICTS:
+        raise JudgeError(
+            f"grounded evaluator returned invalid comparative verdict {v!r} "
+            f"(expected one of {RAW_VERDICTS})"
+        )
     a_better = list(raw.get("where_A_is_better") or [])
     b_better = list(raw.get("where_B_is_better") or [])
     if setup_is_a:
@@ -560,13 +624,52 @@ def _normalize_comparative(raw: dict, setup_is_a: bool) -> dict:
         }
         setup_pts, hist_pts = b_better, a_better
     return {
-        "verdict": mapping.get(v, "comparable"),
+        "verdict": mapping[v],
         "raw_verdict": v,
         "assigned_order": "setup_is_A" if setup_is_a else "setup_is_B",
         "summary": str(raw.get("summary") or ""),
         "where_setup_is_better": setup_pts,
         "where_historical_is_better": hist_pts,
     }
+
+
+def _hash_dir(path: Path, h: hashlib._Hash) -> None:
+    if not path.is_dir():
+        return
+    for p in sorted(path.rglob("*")):
+        if not p.is_file():
+            continue
+        h.update(str(p.relative_to(path)).encode())
+        h.update(b"\0")
+        h.update(p.read_bytes())
+        h.update(b"\0")
+
+
+def eval_digest(judge: Judge, task_dir: Path, *, solo_only: bool = False) -> str:
+    """Digest covering prompt, judge model/effort, hindsight notes, and baseline inputs."""
+    h = hashlib.sha256()
+    h.update(prompt_digest().encode())
+    h.update(f"\0{judge.provider}\0{judge.model}\0{judge.effort or ''}\0".encode())
+    notes = task_dir / "hindsight_notes.md"
+    if notes.is_file():
+        h.update(b"notes\0")
+        h.update(notes.read_bytes())
+    if not solo_only:
+        base = task_dir / "baseline"
+        if base.is_dir():
+            h.update(b"baseline\0")
+            _hash_dir(base, h)
+        else:
+            h.update(b"solution\0")
+            _hash_dir(task_dir / "solution", h)
+    return h.hexdigest()[:12]
+
+
+_RECONSTRUCTED_NOTE = (
+    "Note: Deliverables in this directory (e.g. `changes.patch`) were reconstructed from "
+    "edit/write tool calls in `trajectory.json` rather than an authoritative final repo "
+    "snapshot; edits made via shell commands may not appear.\n\n"
+)
 
 
 def evaluate_trial(
@@ -584,11 +687,12 @@ def evaluate_trial(
         raise JudgeError(f"cannot locate task directory for {task_name!r} under {tasks_root}")
 
     out_path = trial_dir / "grounded" / f"{judge.name}.json"
-    digest = prompt_digest()
+    p_digest = prompt_digest()
+    e_digest = eval_digest(judge, task_dir, solo_only=solo_only)
     if out_path.is_file() and not force:
         try:
             existing = json.loads(out_path.read_text(encoding="utf-8"))
-            if existing.get("prompt_digest") == digest and (
+            if existing.get("eval_digest") == e_digest and (
                 solo_only or existing.get("comparative") is not None
             ):
                 return out_path
@@ -609,18 +713,37 @@ def evaluate_trial(
         solo_ws.mkdir()
         (solo_ws / "task.md").write_text(task_md, encoding="utf-8")
         _copy_repo_readonly(repo_src, solo_ws / "repo")
-        has_attempt = extract_trial_attempt(trial_dir, repo_src, solo_ws / "attempt")
+        has_attempt, deliverable_source = extract_trial_attempt(
+            trial_dir, repo_src, solo_ws / "attempt"
+        )
         if not has_attempt:
             raise JudgeError(f"no deliverables or trajectory found in {trial_dir}")
+        has_ver_ev = _copy_verifier_evidence(trial_dir, solo_ws / "verifier_evidence")
         if hindsight_text:
             (solo_ws / "hindsight_notes.md").write_text(hindsight_text, encoding="utf-8")
 
+        ver_line = (
+            "- `verifier_evidence/`: automated verifier outputs and test logs (supporting evidence only).\n"
+            if has_ver_ev
+            else ""
+        )
+        ver_block = (
+            f"\nExact files in `verifier_evidence/`:\n{_manifest(solo_ws / 'verifier_evidence', 'verifier_evidence')}\n"
+            if has_ver_ev
+            else ""
+        )
+        recon_note = (
+            f"\n{_RECONSTRUCTED_NOTE}" if deliverable_source == "trajectory_reconstructed" else "\n"
+        )
         solo_prompt = SOLO_PROMPT.format(
+            verifier_line=ver_line,
             notes_line="- `hindsight_notes.md`: factual landmines and scope boundaries."
             if hindsight_text
             else "",
             notes_read=", `hindsight_notes.md`" if hindsight_text else "",
             attempt_manifest=_manifest(solo_ws / "attempt", "attempt"),
+            reconstructed_note=recon_note,
+            verifier_manifest_block=ver_block,
             repo_manifest=_manifest(solo_ws / "repo", "repo", max_depth=2),
         )
         t0 = time.monotonic()
@@ -628,13 +751,13 @@ def evaluate_trial(
             judge, solo_prompt, solo_ws, f"{trial_dir.name}:solo"
         )
         solo_elapsed = round(time.monotonic() - t0, 1)
-        solo_parsed = _parse_json_reply(solo_raw)
+        solo_valid = _validate_solo(_parse_json_reply(solo_raw))
 
-        # Pass 2: Blinded Setup-vs-Historical Comparison
+        # Pass 2: Blinded Setup-vs-Historical Comparison (no verifier_evidence to keep blinding)
         comp_block = None
         if not solo_only:
             hist_tmp = tmp_root / "historical"
-            has_hist, ctx_notes = extract_historical_baseline(task_dir, hist_tmp)
+            has_hist, baseline_source, ctx_notes = extract_historical_baseline(task_dir, hist_tmp)
             if has_hist:
                 comp_ws = tmp_root / "comp"
                 comp_ws.mkdir()
@@ -646,9 +769,13 @@ def evaluate_trial(
                 if setup_is_a:
                     shutil.copytree(solo_ws / "attempt", comp_ws / "attempt_A")
                     shutil.copytree(hist_tmp, comp_ws / "attempt_B")
+                    a_note = _RECONSTRUCTED_NOTE if deliverable_source == "trajectory_reconstructed" else ""
+                    b_note = ""
                 else:
                     shutil.copytree(hist_tmp, comp_ws / "attempt_A")
                     shutil.copytree(solo_ws / "attempt", comp_ws / "attempt_B")
+                    a_note = ""
+                    b_note = _RECONSTRUCTED_NOTE if deliverable_source == "trajectory_reconstructed" else ""
 
                 notes_parts = []
                 if hindsight_text:
@@ -666,7 +793,9 @@ def evaluate_trial(
                     else "",
                     notes_read=", `hindsight_notes.md`" if notes_parts else "",
                     a_manifest=_manifest(comp_ws / "attempt_A", "attempt_A"),
+                    a_note=a_note,
                     b_manifest=_manifest(comp_ws / "attempt_B", "attempt_B"),
+                    b_note=b_note,
                     repo_manifest=_manifest(comp_ws / "repo", "repo", max_depth=2),
                 )
                 t1 = time.monotonic()
@@ -677,6 +806,7 @@ def evaluate_trial(
                 comp_parsed = _parse_json_reply(comp_raw)
                 comp_block = {
                     **_normalize_comparative(comp_parsed, setup_is_a=setup_is_a),
+                    "baseline_source": baseline_source,
                     "elapsed_s": comp_elapsed,
                     "tools_used": comp_tools,
                     "bad_tools": comp_bad,
@@ -687,19 +817,15 @@ def evaluate_trial(
         "judge": judge.name,
         "model": judge.model,
         "provider": judge.provider,
-        "prompt_digest": digest,
+        "prompt_digest": p_digest,
+        "eval_digest": e_digest,
         "task": task_name,
         "trial": trial_dir.name,
         "timestamp": datetime.now(UTC).isoformat(timespec="seconds"),
         "solo": {
-            "overall_rating": str(solo_parsed.get("overall_rating") or ""),
-            "trust_rating": str(solo_parsed.get("trust_rating") or ""),
-            "understanding": str(solo_parsed.get("understanding") or ""),
-            "correctness_and_judgment": str(solo_parsed.get("correctness_and_judgment") or ""),
-            "completeness": str(solo_parsed.get("completeness") or ""),
-            "reliability_and_grounding": str(solo_parsed.get("reliability_and_grounding") or ""),
-            "major_issues": list(solo_parsed.get("major_issues") or []),
-            "minor_issues": list(solo_parsed.get("minor_issues") or []),
+            **solo_valid,
+            "deliverable_source": deliverable_source,
+            "has_verifier_evidence": has_ver_ev,
             "elapsed_s": solo_elapsed,
             "tools_used": solo_tools,
             "bad_tools": solo_bad,
@@ -740,12 +866,15 @@ def evaluate_trials(
 def format_grounded_record(record: dict) -> str:
     solo = record.get("solo") or {}
     comp = record.get("comparative")
+    src = solo.get("deliverable_source")
+    src_tag = f" [{src}]" if src and src != "verifier_archive" else ""
     header = (
         f"{record.get('task')} ({record.get('trial')}) | "
-        f"solo={solo.get('overall_rating')}/{solo.get('trust_rating')}"
+        f"solo={solo.get('overall_rating')}/{solo.get('trust_rating')}{src_tag}"
     )
     if comp:
-        header += f" | vs_hist={comp.get('verdict')}"
+        bsrc = comp.get("baseline_source") or "unknown"
+        header += f" | vs_{bsrc}={comp.get('verdict')}"
     lines = [header]
     majors = solo.get("major_issues") or []
     if majors:

@@ -128,9 +128,12 @@ def render(scores: list[dict], calibrated: dict[str, bool] | None = None) -> str
         "",
         f"Task versions: {', '.join(versions)}.",
         "",
-        "## Correctness",
+        "## Automated verifier checks",
         "",
-        "| Configuration | Runs | Tasks | Trials | Pass rate | Spread (rounds) | "
+        "*(Mechanical verifier pass rate only — includes delivery-only checks on `judge_only` tasks; "
+        "see Grounded evaluation below for substantive quality and trustworthiness.)*",
+        "",
+        "| Configuration | Runs | Tasks | Trials | Verifier pass rate | Spread (rounds) | "
         "Findings | Agent timeouts | Turn limits | Infra errors |",
         "|---|---|---:|---:|---:|---|---:|---:|---:|---:|",
     ]
@@ -220,22 +223,33 @@ def render(scores: list[dict], calibrated: dict[str, bool] | None = None) -> str
             f"## Grounded evaluation: {evaluator}",
             "",
             "| Configuration | Trials | Strong/Acceptable | Trustworthy | "
-            "Better / Comparable / Worse vs Historical | Major issues |",
-            "|---|---:|---:|---:|---|---:|",
+            "vs Historical (B/C/W) | vs Fallback ref (B/C/W) | Major issues |",
+            "|---|---:|---:|---:|---|---|---:|",
         ]
         for config, items in sorted(by_config.items()):
             n = len(items)
             good = sum(1 for i in items if i.get("overall_rating") in {"Strong", "Acceptable"})
             trust = sum(1 for i in items if i.get("trust_rating") == "Trustworthy")
-            comp_items = [i for i in items if i.get("verdict")]
-            better = sum(1 for i in comp_items if str(i["verdict"]).startswith("setup_"))
-            comparable = sum(1 for i in comp_items if i["verdict"] == "comparable")
-            worse = sum(1 for i in comp_items if str(i["verdict"]).startswith("historical_"))
-            comp_str = f"{better} / {comparable} / {worse}" if comp_items else "–"
+
+            def _bcw(subset: list[dict]) -> str:
+                if not subset:
+                    return "–"
+                b = sum(1 for i in subset if str(i.get("verdict")).startswith("setup_"))
+                c = sum(1 for i in subset if i.get("verdict") == "comparable")
+                w = sum(1 for i in subset if str(i.get("verdict")).startswith("historical_"))
+                return f"{b} / {c} / {w}"
+
+            hist_items = [
+                i for i in items if i.get("verdict") and i.get("baseline_source") == "historical"
+            ]
+            fallback_items = [
+                i for i in items if i.get("verdict") and i.get("baseline_source") != "historical"
+            ]
             majors = sum(int(i.get("major_issues") or 0) for i in items)
             lines.append(
                 f"| {config} | {n} | {_fmt(good / n if n else None, 'pct')}"
-                f" | {_fmt(trust / n if n else None, 'pct')} | {comp_str} | {majors} |"
+                f" | {_fmt(trust / n if n else None, 'pct')} | {_bcw(hist_items)}"
+                f" | {_bcw(fallback_items)} | {majors} |"
             )
     errors = [s for s in scores if s["correctness"]["status"] == "infra_error"]
     if errors:

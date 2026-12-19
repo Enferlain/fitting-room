@@ -360,8 +360,10 @@ def _grounded_summaries(trial: Path) -> list[dict]:
                 "evaluator": f"{data.get('judge', p.stem)}+{data.get('prompt_digest', '?')}",
                 "overall_rating": solo.get("overall_rating"),
                 "trust_rating": solo.get("trust_rating"),
+                "deliverable_source": solo.get("deliverable_source"),
                 "major_issues": len(solo.get("major_issues") or []),
                 "verdict": comp.get("verdict") if comp else None,
+                "baseline_source": comp.get("baseline_source") if comp else None,
             }
         )
     return out
