@@ -345,17 +345,25 @@ def parse_reply(text: str) -> dict[int, dict]:
 
 
 def _normalize(text: str) -> str:
+    # Strip inline Markdown emphasis/code wrappers so quotes without `**` or `` ` `` still match.
+    text = text.replace("**", "").replace("`", "")
+    text = re.sub(r"(?<!\w)\*(?!\s)|(?<!\s)\*(?!\w)", "", text)
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
-def grounded(verdict: dict | None, files: dict[str, str]) -> tuple[str, str | None]:
-    """("yes"|"no", reason): a "yes" counts only with a quote found in the submission."""
+def grounded(
+    verdict: dict | None, files: dict[str, str], trace: list[str] | None = None
+) -> tuple[str, str | None]:
+    """("yes"|"no", reason): a "yes" counts only with a quote found in submission or tool calls."""
     if not verdict or str(verdict.get("verdict", "")).lower() != "yes":
         return "no", None if verdict else "no answer"
     quote = _normalize(str(verdict.get("quote") or ""))
     if len(quote) < 8:
         return "no", "unsupported: quote missing or too short"
-    if not any(quote in _normalize(text) for text in files.values()):
+    haystack = [_normalize(text) for text in files.values()]
+    if trace:
+        haystack += [_normalize(line) for line in trace]
+    if not any(quote in text for text in haystack):
         return "no", "unsupported: quote not found in the submission"
     return "yes", None
 
@@ -403,7 +411,7 @@ def judge_submission(
             continue
         parsed = parse_reply(reply)
         raw[judge.name] = parsed
-        per_judge[judge.name] = {n: grounded(parsed.get(n), files) for n, _ in items}
+        per_judge[judge.name] = {n: grounded(parsed.get(n), files, trace) for n, _ in items}
     if not per_judge:
         raise JudgeTooLarge(
             f"no judge in {setup.id} could handle this prompt ({'; '.join(skipped.values())})"

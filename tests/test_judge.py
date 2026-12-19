@@ -70,11 +70,20 @@ def test_rubric_items_span_lines():
 
 
 def test_unsupported_yes_counts_as_no(tmp_path):
-    files = {"answer.md": ANSWER}
+    files = {"answer.md": "1. **A whole-run cost gate** for `census`: " + ANSWER}
     assert J.grounded({"verdict": "yes", "quote": "twelve of  eighteen rejected"}, files) == (
         "yes",
         None,
     )
+    # Inline Markdown wrappers stripped from quotes still match verbatim content.
+    assert J.grounded(
+        {"verdict": "yes", "quote": "A whole-run cost gate for census"}, files
+    ) == ("yes", None)
+    # Quotes from observable tool calls are grounded against trace.
+    trace = ['write {"path": "/work/repo/ROADMAP.md", "content": "..."}']
+    assert J.grounded(
+        {"verdict": "yes", "quote": 'write {"path": "/work/repo/ROADMAP.md"'}, files, trace
+    ) == ("yes", None)
     verdict, reason = J.grounded({"verdict": "yes", "quote": "fourteen of eighteen"}, files)
     assert verdict == "no" and "not found" in reason
     assert J.grounded({"verdict": "yes", "quote": "the"}, files)[0] == "no"

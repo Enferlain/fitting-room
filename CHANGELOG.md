@@ -4,6 +4,13 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Fixed two quote-grounding false rejections in `fr judge`: `_normalize()` now
+  ignores inline Markdown emphasis/backtick wrappers (`**`, `*`, `` ` ``), and
+  `grounded()` now searches observable tool calls (`trace`) alongside submission
+  files. Re-grounding the 10 saved Qwen4 verdicts updated N18 (`6/8` -> `7/8`,
+  #8) and N20 (`8/9` -> `9/9`, #9). Recorded Cohen's κ and cross-model agreement
+  in `docs/judging.md` (all three judges κ=0.81–0.84 vs ground truth; Opus vs
+  Gemini κ=0.84).
 - Calibrated `gemini-helium-medium-v1` on the combined positive + negative sets
   (`work/judge-cases` + `work/judge-cases-negative`): **94.1%** across 30 graded
   cases (`selector-provenance` recorded as `skipped` at 293k chars; `fr judge

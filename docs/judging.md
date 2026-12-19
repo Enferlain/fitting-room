@@ -118,8 +118,9 @@ Guards, whichever model judges:
   matched by patterns in `configs/model-families.toml`. If no judge is left, the
   trial is not judged.
 - **Grounded verdicts.** A "yes" counts only with a verbatim quote found in the
-  submission (whitespace and case normalized). Otherwise it is "no" and the reason
-  is recorded.
+  submission or the agent's tool calls (whitespace, case and inline Markdown
+  emphasis/backticks normalized). Otherwise it is "no" and the reason is
+  recorded.
 - **Disagreement.** In a panel, a tied vote marks the item split, and split items
   are not counted.
 - **Versioning.** The judge version is `<id>+<setup digest>+<rubric digest>`.
@@ -167,9 +168,24 @@ Combined calibration on 2026-12-19 (`work/judge-cases` +
 `work/judge-cases-negative`, 31 cases) for `gemini-helium-medium-v1` passed at
 **94.1%** across 30 graded cases (`selector-provenance` skipped at 293k chars),
 with run-to-run variance noted on `m3-design-directives` (42.9% vs 100% earlier).
-Ten of the 11 retained Qwen4 trials (`fitting-room-kap.36`) are now scored with
+
+Across the 221 items graded by all three judges (excluding `selector-provenance`),
+every setup clears the OpenSpec 8.3 bar (`≥80%` raw, `κ ≥ 0.6`):
+
+| Setup | Accuracy | TPR (yes) | TNR (no) | Cohen's κ | Unsupported-quote rejects |
+|---|---:|---:|---:|---:|---:|
+| `opus-medium-v1` | 94.1% | 93.5% | 96.1% | 0.844 | 1 |
+| `gemini-helium-medium-v1` | 94.1% | 93.5% | 96.1% | 0.844 | 5 |
+| `sonnet-medium-v1` | 92.8% | 91.8% | 96.1% | 0.812 | 0 |
+
+Inter-rater agreement across labs: Opus vs Sonnet **96.9%** (`κ=0.922`), Opus vs
+Gemini **93.7%** (`κ=0.840`), Sonnet vs Gemini **93.2%** (`κ=0.831`).
+
+Ten of the 11 retained Qwen4 trials (`fitting-room-kap.36`) are scored with
 `gemini-helium-medium-v1` and show `(calibrated)` in `fr report`; only
 `selector-provenance__enu59wZ` (295k chars) exceeds `agy-cli`'s 195k limit.
+After fixing `grounded()` to ignore inline Markdown wrappers and search tool
+calls, `N18` moved from `6/8` to `7/8` and `N20` moved from `8/9` to `9/9`.
 
 `configs/judges/dry-run.toml` runs the whole path offline with canned replies.
 Known-answer cases also hold verdicts for originals (expected "no" on the corrected
