@@ -4,6 +4,21 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Added `fr judge` with the judge as configuration (benchmark-foundation 8.2).
+  - **Setups.** A setup in `configs/judges/` lists one or more judges, each with a
+    provider (Anthropic, any OpenAI-compatible endpoint including local llama-swap,
+    or canned replies for dry runs), a model and a family, and how their votes
+    combine. `example.toml` shows a Claude plus local Gemma panel.
+  - **Family exclusion.** Judges from the agent's own family are skipped
+    (`configs/model-families.toml`).
+  - **Grounded verdicts.** A "yes" needs a quote that really is in the submission.
+  - **Panels.** Tied votes are left uncounted.
+  - **Versioning.** The judge version includes digests of the setup, prompt and
+    rubric, so swapping the judge starts a new version.
+  - **Calibration.** `fr judge cases` builds known-answer cases from oracle runs,
+    `fr judge calibrate` scores a setup against them, and `fr report` marks a judge
+    version's rubric verdicts provisional until it passes.
+  - Which model family judges is still undecided.
 - Reviewed the testing methodology of all 57 active tasks, which by the user's
   decision is now the acceptance gate (benchmark-foundation 7.8). All 57 were
   accepted, with recorded caveats.

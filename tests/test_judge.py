@@ -1,0 +1,142 @@
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from fitting_room.scoring import judge as J
+from fitting_room.scoring.report import render
+
+ROOT = Path(__file__).resolve().parents[1]
+ANSWER = "The census shows twelve of eighteen rejected regions fail for several reasons."
+
+
+def _root(tmp_path, replies):
+    root = tmp_path / "root"
+    (root / "configs/judges").mkdir(parents=True)
+    shutil.copy(ROOT / "configs/model-families.toml", root / "configs/model-families.toml")
+    (root / "configs/judges/replies.json").write_text(json.dumps(replies))
+    panel = ""
+    for name, family in (("one", "claude"), ("two", "gemma")):
+        panel += (
+            f'[[judges]]\nname = "{name}"\nfamily = "{family}"\nprovider = "static"\n'
+            f'responses = "configs/judges/{name}.json"\n'
+        )
+        (root / f"configs/judges/{name}.json").write_text(json.dumps(replies.get(name, {})))
+    (root / "configs/judges/panel.toml").write_text('id = "panel-v1"\n' + panel)
+    task = root / "tasks/demo/census"
+    (task / "tests").mkdir(parents=True)
+    (task / "instruction.md").write_text("Summarize the census.\n")
+    (task / "tests/rubric.md").write_text(
+        "# Census\n\nGrade each item yes or no.\n\n1. Does it say regions fail for\n"
+        "   several reasons?\n2. Does it name the first family to implement?\n"
+    )
+    return root, task
+
+
+def _trial(root, task, model="local/strata/qwen4"):
+    trial = root / "results/run/census__1"
+    (trial / "verifier").mkdir(parents=True)
+    (trial / "verifier/answer.md").write_text(ANSWER)
+    (trial / "verifier/reward.txt").write_text("1\n")
+    (trial / "fitting_room.json").write_text(
+        json.dumps({"run": {"model": model}, "task": {"path": str(task)}})
+    )
+    return trial
+
+
+def _reply(*items):
+    return {
+        "*": {"items": [dict(zip(("item", "verdict", "quote"), i, strict=True)) for i in items]}
+    }
+
+
+def test_example_setup_and_families():
+    setup = J.load_setup("example", ROOT)
+    assert setup.id == "example-v1" and {j.family for j in setup.judges} == {"claude", "gemma"}
+    assert J.family_of("zai/glm-5.3-flash", ROOT) == "glm"
+    assert J.family_of("local/strata/qwen4", ROOT) == "qwen"
+    assert J.family_of("anthropic/claude-sonnet-5-5", ROOT) == "claude"
+    # A Claude agent never gets the Claude judge; the Gemma judge remains.
+    assert [j.name for j in J.eligible(setup, "anthropic/claude-x", ROOT)] == ["gemma-local"]
+    single = J.Setup("solo", [J.Judge("c", "claude", "static")])
+    with pytest.raises(J.JudgeError, match="agent's family"):
+        J.eligible(single, "claude-opus", ROOT)
+
+
+def test_rubric_items_span_lines():
+    items = J.rubric_items("intro\n\n1. First\n   continued.\n2. Second?\n")
+    assert items == [(1, "First continued."), (2, "Second?")]
+
+
+def test_unsupported_yes_counts_as_no(tmp_path):
+    files = {"answer.md": ANSWER}
+    assert J.grounded({"verdict": "yes", "quote": "twelve of  eighteen rejected"}, files) == (
+        "yes",
+        None,
+    )
+    verdict, reason = J.grounded({"verdict": "yes", "quote": "fourteen of eighteen"}, files)
+    assert verdict == "no" and "not found" in reason
+    assert J.grounded({"verdict": "yes", "quote": "the"}, files)[0] == "no"
+    assert J.grounded(None, files) == ("no", "no answer")
+
+
+def test_panel_majority_split_and_trial_file(tmp_path):
+    root, task = _root(tmp_path, {
+        "one": _reply((1, "yes", "several reasons"), (2, "yes", "twelve of eighteen")),
+        "two": _reply((1, "yes", "fail for several"), (2, "no", "")),
+    })  # fmt: skip
+    setup = J.load_setup("panel", root)
+    verdict = J.judge_trial(setup, _trial(root, task), root=root)
+    assert verdict["items"]["1"]["verdict"] == "yes"
+    assert verdict["items"]["2"]["verdict"] == "split"  # one yes, one no: not counted
+    assert (verdict["yes"], verdict["counted"], verdict["split"]) == (1, 1, 1)
+    assert verdict["judge_version"].startswith("panel-v1+")
+    assert (root / "results/run/census__1/judge/panel-v1.json").is_file()
+    # A different rubric is a different judge version.
+    version = verdict["judge_version"]
+    (task / "tests/rubric.md").write_text("1. Only one item?\n")
+    again = J.judge_trial(setup, root / "results/run/census__1", root=root, force=True)
+    assert again["judge_version"] != version
+
+
+def test_same_family_judge_skipped_for_trial(tmp_path):
+    root, task = _root(tmp_path, {
+        "one": _reply((1, "yes", "several reasons"), (2, "yes", "twelve of eighteen")),
+        "two": _reply((1, "no", ""), (2, "no", "")),
+    })  # fmt: skip
+    verdict = J.judge_trial(
+        J.load_setup("panel", root), _trial(root, task, "anthropic/claude-x"), root=root
+    )
+    assert verdict["judges"] == ["two"] and verdict["yes"] == 0
+
+
+def test_calibrate_against_known_answers(tmp_path):
+    root, task = _root(tmp_path, {
+        "one": _reply((1, "yes", "several reasons"), (2, "no", "")),
+        "two": _reply((1, "yes", "several reasons"), (2, "no", "")),
+    })  # fmt: skip
+    cases = tmp_path / "cases"
+    for name, expected in (("reference", '"1" = "yes"\n"2" = "no"'), ("wrong", '"1" = "no"')):
+        (cases / name / "submission").mkdir(parents=True)
+        (cases / name / "submission/answer.md").write_text(ANSWER)
+        (cases / name / "case.toml").write_text(
+            f'task = "tasks/demo/census"\n[expected]\n{expected}\n'
+        )
+    record = J.calibrate(J.load_setup("panel", root), cases, threshold=0.8, root=root)
+    by_case = {row["case"]: row for row in record["cases"]}
+    assert by_case["reference"]["agreement"] == 1.0 and by_case["wrong"]["mismatched"] == ["1"]
+    assert record["agreement"] == 2 / 3 and record["passed"] is False
+
+
+def test_report_marks_uncalibrated_judge_versions():
+    score = {
+        "run": "r", "trial": "t", "model": "m", "harness": "h", "config": {},
+        "task": {"name": "t", "version": "1"}, "correctness": {"status": "pass", "checks": {}},
+        "limits": {"agent_timeout": False}, "tokens": None, "cost_usd": 0.0, "time_sec": {"agent": 1},
+        "turns": 1, "tool_calls": None, "verified_before_finishing": None, "toolkit": None,
+        "judged": [{"judge_version": "panel-v1+abc+def", "yes": 3, "counted": 4, "split": 1}],
+    }  # fmt: skip
+    assert "## Rubric verdicts: panel-v1+abc+def (provisional, not calibrated)" in render([score])
+    assert "(calibrated)" in render([score], {"panel-v1+abc": True})
+    assert "| r | 1 | 75% | 1 |" in render([score])

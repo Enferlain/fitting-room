@@ -1,0 +1,41 @@
+# Example judge setup. Copy it to configs/judges/<setup>.toml and edit.
+#
+# The judge version recorded with every verdict is `id` plus a digest of this file,
+# the prompt and the task's rubric. Any change here (a judge swapped, a model
+# updated, aggregation changed) starts a new version, and reports never mix versions.
+#
+# Judges from the agent's own family are skipped (configs/model-families.toml).
+# The benchmarked agents are GLM and Qwen models, so both judges below qualify.
+id = "example-v1"
+
+# majority: an item counts when more than half the eligible judges say yes; a tie is
+# "split" and not counted. unanimous: yes only if every eligible judge says yes.
+aggregate = "majority"
+
+# A hosted judge. The API key is read from the named environment variable.
+[[judges]]
+name = "claude"
+family = "claude"
+provider = "anthropic"
+base_url = "https://api.anthropic.com"
+model = "claude-sonnet-5-5"
+api_key_env = "ANTHROPIC_API_KEY"
+temperature = 0.0
+
+# A local judge of another family through llama-swap (OpenAI-compatible).
+[[judges]]
+name = "gemma-local"
+family = "gemma"
+provider = "openai"
+base_url = "http://127.0.0.1:8080/v1"
+model = "gemma-4-27b"
+temperature = 0.0
+
+# Any OpenAI-compatible endpoint works the same way (a hosted GPT or Gemini gateway):
+# [[judges]]
+# name = "gpt"
+# family = "gpt"
+# provider = "openai"
+# base_url = "https://api.openai.com/v1"
+# model = "gpt-..."
+# api_key_env = "OPENAI_API_KEY"

@@ -1,6 +1,6 @@
 # Judging: analysis and options
 
-Status: proposal (2026-12-19). `fr judge` is not built yet (benchmark-foundation 8.2-8.3).
+Status (2026-12-19): `fr judge` is built with a swappable judge. Which model family judges is still open; the setup file is the only thing that changes when it is decided.
 
 ## What depends on a judge
 
@@ -71,3 +71,42 @@ passes. Human labelling then shrinks to spot checks of disagreements, instead of
 - **One judge or a panel.**
 - **Whether to add structured answers** to fact-heavy tasks (option 5).
 - **How much human labelling** to do beyond disagreements.
+
+## Using `fr judge`
+
+Who judges is configuration, not code. A judge setup is
+`configs/judges/<setup>.toml`; see [`example.toml`](../configs/judges/example.toml).
+It holds an `id`, an `aggregate` rule (`majority` or `unanimous`) and one or more
+`[[judges]]`. Each judge has a name, a `family`, a `provider` (`anthropic`, `openai`
+for any OpenAI-compatible endpoint including local llama-swap, or `static` for
+canned replies), a `base_url`, a `model` and an optional `api_key_env`. To change
+the judge, edit or add a setup. To build a panel, list several judges.
+
+| Command | What it does |
+|---|---|
+| `fr judge run <setup> <results...>` | Judges every trial whose task has `tests/rubric.md` and writes `judge/<setup id>.json` in the trial |
+| `fr judge cases <out> <results...>` | Builds known-answer cases from oracle runs: each task's reference must earn "yes" on every item |
+| `fr judge calibrate <setup> <cases>` | Runs the setup on the cases, reports agreement per case and item, and records the result in `work/judge-calibration/` |
+| `fr report <results...>` | Adds a rubric section per judge version, marked provisional unless that exact setup passed calibration |
+
+Guards, whichever model judges:
+
+- **Family exclusion.** Judges from the agent's family are skipped. Families are
+  matched by patterns in `configs/model-families.toml`. If no judge is left, the
+  trial is not judged.
+- **Grounded verdicts.** A "yes" counts only with a verbatim quote found in the
+  submission (whitespace and case normalized). Otherwise it is "no" and the reason
+  is recorded.
+- **Disagreement.** In a panel, a tied vote marks the item split, and split items
+  are not counted.
+- **Versioning.** The judge version is `<id>+<setup digest>+<rubric digest>`.
+  Editing the setup, the prompt or a rubric starts a new version, and verdicts from
+  different versions are never combined.
+- **Input.** The submission is the verifier's saved files: the deliverable under
+  `verifier/artifacts/` or beside it. The judge also sees the instruction, the
+  rubric and the agent's tool calls. The agent's closing message is left out.
+
+`configs/judges/dry-run.toml` runs the whole path offline with canned replies.
+Known-answer cases also hold verdicts for originals (expected "no" on the corrected
+items). Those cases are written by hand from calibration pairs, and they stay in
+`work/` because they contain private material.

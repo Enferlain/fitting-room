@@ -1,0 +1,9 @@
+# Offline setup for trying fr judge without a model: the static provider replays
+# canned replies from a JSON file ({"<trial or case name>" | "*": {"items": [...]}}).
+id = "dry-run"
+
+[[judges]]
+name = "canned"
+family = "none"
+provider = "static"
+responses = "configs/judges/dry-run.json"

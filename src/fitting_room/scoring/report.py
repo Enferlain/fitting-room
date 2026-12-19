@@ -115,17 +115,17 @@ def configuration(score: dict) -> str:
     return " / ".join(str(p) for p in parts if p)
 
 
-def render(scores: list[dict]) -> str:
+def render(scores: list[dict], calibrated: dict[str, bool] | None = None) -> str:
+    """``calibrated`` maps a judge setup (``id+digest``) to whether it passed calibration."""
+    calibrated = calibrated or {}
     groups = defaultdict(list)
     for s in scores:
         groups[configuration(s)].append(s)
     versions = sorted({(s["task"]["version"] or "?") for s in scores})
-    judges = sorted({(s.get("judge_version") or "none") for s in scores})
     lines = [
         "# Benchmark report",
         "",
-        f"Task versions: {', '.join(versions)}. Judge versions: {', '.join(judges)}"
-        " (judged dimensions are not shown until `fr judge` is calibrated).",
+        f"Task versions: {', '.join(versions)}.",
         "",
         "## Correctness",
         "",
@@ -187,6 +187,28 @@ def render(scores: list[dict]) -> str:
                     f"| {run} | {item} | {sum(1 for d in data if d['calls'])}/{len(data)}"
                     f" | {_fmt(_median([d['calls'] for d in data]))} | {shown} |"
                 )
+    judged = defaultdict(lambda: defaultdict(list))
+    for s in scores:
+        for verdict in s.get("judged", []):
+            judged[verdict["judge_version"]][configuration(s)].append(verdict)
+    for version, by_config in sorted(judged.items()):
+        setup = "+".join(version.split("+")[:2])
+        status = "calibrated" if calibrated.get(setup) else "provisional, not calibrated"
+        lines += [
+            "",
+            f"## Rubric verdicts: {version} ({status})",
+            "",
+            "| Configuration | Trials judged | Items yes | Split (not counted) |",
+            "|---|---:|---:|---:|",
+        ]
+        for config, verdicts in sorted(by_config.items()):
+            yes = sum(v["yes"] for v in verdicts)
+            counted = sum(v["counted"] for v in verdicts)
+            split = sum(v["split"] for v in verdicts)
+            lines.append(
+                f"| {config} | {len(verdicts)} | {_fmt(yes / counted if counted else None, 'pct')}"
+                f" | {split} |"
+            )
     errors = [s for s in scores if s["correctness"]["status"] == "infra_error"]
     if errors:
         lines += ["", "## Infrastructure errors (not scored)", ""]

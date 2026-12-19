@@ -245,19 +245,100 @@ def report(
     out: Path = typer.Option(None, help="Write the Markdown report here instead of stdout"),
 ) -> None:
     """Per-configuration, per-dimension tables over scored trials (scores missing ones)."""
+    import json
+
     from fitting_room.scoring.report import render
     from fitting_room.scoring.trial import trial_dirs, write_scores
 
-    scores = [write_scores(trial) for trial in trial_dirs(paths)]
+    scores = []
+    for trial in trial_dirs(paths):
+        score = dict(write_scores(trial))
+        score["judged"] = [json.loads(p.read_text()) for p in sorted(trial.glob("judge/*.json"))]
+        scores.append(score)
     if not scores:
         typer.echo("no trials found", err=True)
         raise typer.Exit(1)
-    text = render(scores)
+    calibrated = {}
+    for record in sorted(Path("work/judge-calibration").glob("*.json")):
+        data = json.loads(record.read_text())
+        calibrated[f"{data['setup']}+{data['digest']}"] = bool(data.get("passed"))
+    text = render(scores, calibrated)
     if out:
         out.write_text(text)
         typer.echo(f"wrote {out} ({len(scores)} trials)")
     else:
         typer.echo(text)
+
+
+judge_app = typer.Typer(help="Rubric verdicts with a swappable judge (docs/judging.md).")
+app.add_typer(judge_app, name="judge")
+
+
+@judge_app.command("run")
+def judge_run(
+    setup: str = typer.Argument(..., help="Judge setup: configs/judges/<setup>.toml or a path"),
+    paths: list[Path] = typer.Argument(..., help="Results directories"),
+    force: bool = typer.Option(False, help="Judge again even if a verdict exists"),
+) -> None:
+    """Judge every trial under PATHS whose task has a rubric (judge/<setup id>.json)."""
+    from fitting_room.scoring.judge import JudgeError, judge_trial, load_setup
+    from fitting_room.scoring.trial import trial_dirs
+
+    try:
+        chosen = load_setup(setup)
+        judged = 0
+        for trial in trial_dirs(paths):
+            try:
+                verdict = judge_trial(chosen, trial, force=force)
+            except JudgeError as err:  # e.g. every judge shares the agent's family
+                typer.echo(f"{trial.name}: not judged ({err})")
+                continue
+            if verdict:
+                judged += 1
+                typer.echo(f"{trial.name}: {verdict['yes']}/{verdict['counted']} yes"
+                           f" ({verdict['split']} split) [{verdict['judge_version']}]")  # fmt: skip
+    except JudgeError as err:
+        typer.echo(f"error: {err}", err=True)
+        raise typer.Exit(1) from None
+    typer.echo(f"judged {judged} trials with {chosen.id}")
+
+
+@judge_app.command("cases")
+def judge_cases(
+    out: Path = typer.Argument(..., help="Where to write the cases (keep it under work/)"),
+    paths: list[Path] = typer.Argument(..., help="Results with oracle runs of rubric tasks"),
+) -> None:
+    """Build known-answer cases from oracle trials (reference = yes on every item)."""
+    from fitting_room.scoring.judge import reference_cases
+    from fitting_room.scoring.trial import trial_dirs
+
+    typer.echo(f"wrote {reference_cases(trial_dirs(paths), out)} reference cases to {out}")
+
+
+@judge_app.command("calibrate")
+def judge_calibrate(
+    setup: str = typer.Argument(..., help="Judge setup: configs/judges/<setup>.toml or a path"),
+    cases: Path = typer.Argument(..., help="Directory of known-answer cases (<case>/case.toml)"),
+    threshold: float = typer.Option(0.8, help="Agreement needed to pass"),
+) -> None:
+    """Check a judge setup against known answers; records work/judge-calibration/."""
+    import json
+
+    from fitting_room.scoring.judge import JudgeError, calibrate, load_setup
+
+    try:
+        chosen = load_setup(setup)
+        record = calibrate(chosen, cases, threshold=threshold)
+    except JudgeError as err:
+        typer.echo(f"error: {err}", err=True)
+        raise typer.Exit(1) from None
+    out = Path("work/judge-calibration") / f"{chosen.id}-{chosen.digest}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(record, indent=1) + "\n")
+    for row in record["cases"]:
+        typer.echo(f"{row['case']}: agreement {row['agreement']} mismatched {row['mismatched']}")
+    outcome = "passed" if record["passed"] else "not passed"
+    typer.echo(f"{chosen.id}: agreement {record['agreement']} -> {outcome} ({out})")
 
 
 @task_app.command("hydrate")

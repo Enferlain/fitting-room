@@ -1,0 +1,14 @@
+# Model families, for keeping a judge out of the agent's own family (fr judge).
+# The first family whose pattern matches the lowercased model id wins. Patterns are
+# regular expressions; add a line when a new model comes in.
+[families]
+glm = ["glm"]
+qwen = ["qwen", "strata/qwen"]
+claude = ["claude", "anthropic/"]
+gpt = ["gpt", "openai/o[0-9]", "\\bo[0-9]-", "codex"]
+gemini = ["gemini"]
+gemma = ["gemma"]
+llama = ["llama"]
+mistral = ["mistral", "devstral", "codestral"]
+deepseek = ["deepseek"]
+kimi = ["kimi", "moonshot"]
