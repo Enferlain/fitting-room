@@ -4,6 +4,18 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Reviewed the testing methodology of all 57 active tasks, which by the user's
+  decision is now the acceptance gate (benchmark-foundation 7.8). All 57 were
+  accepted, with recorded caveats.
+  - One task's gate and one finding were tied to the reference implementation:
+    an unspecified Python attribute, and the reference's own error message. Both
+    were fixed and re-validated; the finding still separates the reviewed fix from
+    the original commit.
+  - The review-anchored implementation tasks use the original agent's tests as
+    their gate and have no independent-solution control. Audits of the interfaces,
+    private names and error messages those tests use found nothing else. One of
+    the four has already accepted Qwen4's independent implementation.
+  - Removed stale bytecode from five task payloads.
 - Added `fr score` and `fr report` (benchmark-foundation 8.1, 8.4, 8.5). Scores
   are measured from stored trials with no model: correctness and verifier
   sub-rewards, agent timeouts, tokens, cost, time, turns, tool calls (failed and

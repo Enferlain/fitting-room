@@ -59,7 +59,7 @@
 - [x] 7.5 User checkpoint 1: review `candidates.md` and select about 20 candidates across the priority repos (record the selection in `work/mining/selected.md`)
 - [ ] 7.6 Author and validate coding-track tasks from the selection (nop 0, oracle 5/5, mutants 0, alt-correct passes, leak probe clean, one smoke run), and verify each task's `report.md` shows all checks
 - [x] 7.7 Author and validate at least 3 investigative-track tasks (closed-set answers preferred), and verify the same way
-- [ ] 7.8 User checkpoint 2: review finished tasks and reports. Accept 10–20 tasks into the benchmark at version 1.0.0
+- [x] 7.8 User checkpoint 2: review finished tasks and reports. Accept 10–20 tasks into the benchmark at version 1.0.0 (Done differently, user decision 2026-12-19: tasks come from work the user already went through, so acceptance rests on the agent's testing-methodology review (private notes in work/). All 57 active tasks accepted; judge-only tasks score once a judge exists.)
 
 ## 8. Scoring
 
