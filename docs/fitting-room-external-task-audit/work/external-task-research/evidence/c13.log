@@ -1,0 +1,8 @@
+Program cmake found: YES (/workspace/scratch/3a78a18fbe20/research/venv/bin/cmake)
+A False -- tag=A argument=one stamp A
+B False -- tag=B argument=one stamp B
+B False -- tag=B argument=one stamp None
+B True -- tag=B argument=one stamp B
+B False -- tag=B argument=two stamp B
+cache before failing configure 3
+cache after failing configure 0

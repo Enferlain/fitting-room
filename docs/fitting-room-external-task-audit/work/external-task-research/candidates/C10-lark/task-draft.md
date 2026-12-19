@@ -1,0 +1,1 @@
+Our editor tries two continuations from the same partially parsed multiline document. After trying the first, the second continuation sometimes skips a token or reports its error on the wrong line. Each continuation should behave like parsing from the original saved position. Reproduce using the interactive LALR API and add a regression test.

@@ -1,0 +1,1 @@
+Add a short migration and troubleshooting guide for a Python extension that is moving its PGO training dependencies out of `dev`. Show the project configuration and how to diagnose a missing training dependency in the temporary environment. Cover both environment setup paths and cite the behavior that the implementation actually guarantees.

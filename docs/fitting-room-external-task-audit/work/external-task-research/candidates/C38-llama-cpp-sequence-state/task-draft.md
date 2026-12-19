@@ -1,0 +1,1 @@
+A serving worker wants to retain sequence B and restart or migrate sequence A after speculative work. Compare the supported ways to save and restore A for the backends in the supplied fixture. Explain what can be preserved, what must be rebuilt, and which observed results demonstrate that B was unaffected.

@@ -1,0 +1,19 @@
+compiling E_4_4                                   : 100%|█| 2/2 [00:00<00:00, 20.90it/s]
+opened device CPU from pid:5
+opened device NPY from pid:5
+parent 5
+scheduled     2 kernels in    26.08 ms | CACHE MISS 5c96bcbd |      73 uops in cache | /workspace/scratch/3a78a18fbe20/research/audit-probes/c02.py:31
+cold {'normal_compile_entry': 1, 'dispatch': 2} program entries 0 2 compile workers ['compiler 5 task 0', 'compiler 5 task 1']
+first values 0.0 1.0
+scheduled     2 kernels in     1.30 ms |  cache hit 5c96bcbd |     300 uops in cache | /workspace/scratch/3a78a18fbe20/research/audit-probes/c02.py:31
+warm {'normal_compile_entry': 1, 'dispatch': 2} program entries 2 2 compile workers []
+first values 4.0 9.0
+scheduled     2 kernels in     1.13 ms |  cache hit 5c96bcbd |     300 uops in cache | /workspace/scratch/3a78a18fbe20/research/audit-probes/c02.py:31
+jit warmup {'normal_compile_entry': 1, 'dispatch': 2} program entries 2 2 compile workers []
+first values 0.0 1.0
+scheduled     2 kernels in     1.05 ms |  cache hit 5c96bcbd |     300 uops in cache | /workspace/scratch/3a78a18fbe20/research/audit-probes/c02.py:31
+JIT captured 1 linears with 2 inputs
+jit capture {'jit_compile_entry': 2, 'dispatch': 2} program entries 2 2 compile workers []
+first values 8.0 25.0
+jit replay {'dispatch': 2} program entries 2 2 compile workers []
+first values 12.0 49.0

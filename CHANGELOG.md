@@ -4,6 +4,12 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Published the full external-task audit (user decision), with all 208 files of
+  the 20 November archive, the 19 probe logs included. It is in
+  `docs/fitting-room-external-task-audit/`, together with the corrected research
+  report, which replaced an older draft that described C04 differently. It holds
+  designs and hints, not expected answers or verifiers, and gitleaks found nothing.
+  `docs/external-tasks/README.md` now says so.
 - Organized `docs/`.
   - Added an index (`docs/README.md`).
   - Moved the four research notes into `docs/research/` with plain file names.

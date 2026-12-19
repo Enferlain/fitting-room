@@ -1,0 +1,5 @@
+canonical count 1 load calls ['alias'] dist before 1
+hook callers []
+dist after 0
+declined count 0 load calls ['alias', 'decline'] dist before 0
+blocked count 0 load calls ['alias', 'decline'] dist before 0

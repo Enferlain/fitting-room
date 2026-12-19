@@ -1,0 +1,4 @@
+False False ['owner', 'sibling'] ['sibling']
+False True ['owner', 'sibling'] ['replacement', 'sibling']
+True False ['owner', 'sibling', 'sibling'] ['sibling']
+True True ['owner', 'replacement', 'sibling', 'replacement', 'sibling'] ['replacement', 'sibling']

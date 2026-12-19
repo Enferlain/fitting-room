@@ -1,0 +1,1 @@
+A 4-bit groupwise linear evaluation produces two apparently equivalent graphs, one immediately after PT2E conversion and one after export. Inspect the supplied artifacts. Explain how the reference representation is selected, whether the stored weight stays quantized, and what would distinguish a missed rewrite from a valid backend fallback.

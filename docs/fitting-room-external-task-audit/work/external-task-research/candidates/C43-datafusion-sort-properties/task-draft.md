@@ -1,0 +1,1 @@
+A query plan adds a sort in one time-bucketing query over sorted event data but removes it in another. Explain whether both decisions are correct on the supplied fixtures. Trace how the claimed ordering changes across the scalar function and the physical plan.

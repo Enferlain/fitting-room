@@ -1,0 +1,1 @@
+Explain how a masked maximum over a partial tile is lowered for the supplied NVIDIA target. Review a proposal to use one fill value for both a sum consumer and a max consumer. Show what you would inspect at each stage and give an input where the two contracts are observably different.

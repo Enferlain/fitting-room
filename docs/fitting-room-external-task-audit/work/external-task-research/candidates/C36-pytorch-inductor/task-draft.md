@@ -1,0 +1,1 @@
+A small CPU inference job encounters a burst of compilation as batches change size. Use the supplied calls and traces to identify which inputs create a new graph, what gets reused, and where the generated wrapper hands work to the matrix-multiplication implementation. Support the explanation with evidence from the executed configuration.

@@ -1,0 +1,1 @@
+Review a proposal to pause an egg `Runner` between rule applications, serialize its e-graph and roots, and resume later with the same observable results as uninterrupted optimization. Assess what the current implementation guarantees, then specify a viable first version and the tests it would need. Provide a minimal counterexample to one overly broad claim.

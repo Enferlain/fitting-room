@@ -1,0 +1,1 @@
+Review an optimization proposal to use x64's native shift-count handling for all scalar CLIF integer widths. Evaluate the proposed simplification for register and constant counts. Show a case that distinguishes valid from invalid simplification, and explain how to verify a compiler change on x86-64.

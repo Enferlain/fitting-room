@@ -1,0 +1,5 @@
+# C35 · Author only
+
+Have the task snapshot supply a small already-working reference kernel and an explicit inference-only contract for two independent owned results. Generate cases at equal input shapes but different matching counts. Shapes of both outputs depend on one cardinality; the fake implementation must model the same symbolic dimension across them without touching tensor data. Check original runtime call reachability, dtype, device, layout, no input mutation and no alias of outputs with inputs, including strided reads and zero matches. Compare opcheck, fullgraph AOT and, if supported on staging, CPU Inductor. Permit any correct metadata registration. The public nonzero example supplies one building block, not the two-output contract. Keep PyTorch itself a staged dependency for this extension task. No CUDA or training implication.
+
+Proposed as clean-source investigation, design or new functionality. No injected regression or pristine-restore shortcut applies to this formulation.

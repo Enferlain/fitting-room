@@ -1,0 +1,12 @@
+asyncio
+waiting: 4 buffer before/after: 0 0
+capacity 0 deliveries [(2, 'x'), (3, 'y')]
+asyncio
+waiting: 4 buffer before/after: 0 0
+capacity 1 deliveries [(2, 'x'), (3, 'y')]
+trio
+waiting: 4 buffer before/after: 0 0
+capacity 0 deliveries [(2, 'x'), (3, 'y')]
+trio
+waiting: 4 buffer before/after: 0 0
+capacity 1 deliveries [(3, 'y'), (2, 'x')]

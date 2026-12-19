@@ -1,0 +1,1 @@
+Reading a small selection from a sharded array gives the right values, but our local file-store trace fetches much more data than our array configuration should allow. The issue is reproducible on the supplied array and selection. Diagnose the excess reads, correct the behavior, and add a test that checks the byte ranges requested as well as the values returned.

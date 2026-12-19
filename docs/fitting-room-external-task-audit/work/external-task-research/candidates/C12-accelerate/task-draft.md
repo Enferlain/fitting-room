@@ -1,0 +1,1 @@
+Add a context-manager API to `Accelerator` that installs a pair of save-state and load-state pre-hooks for a temporary checkpointing policy. Keep existing persistent registration calls working. The temporary hooks should compose with nested scopes and be removed even when the body or setup fails.

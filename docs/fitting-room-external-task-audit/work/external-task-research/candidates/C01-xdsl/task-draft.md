@@ -1,0 +1,1 @@
+A pass removes a branch and the output module looks correct, but the same pass still emits diagnostics from operations inside the deleted branch. Reproduce with a nested region and an unrelated sibling. Fix the pass infrastructure and verify that the final module is valid and the remaining operations are still visited under the configured traversal.

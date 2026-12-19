@@ -1,0 +1,1 @@
+Tools returning string-keyed mappings can publish structured output directly as a JSON object. Extend this behavior so Pydantic metadata on the mapping itself affects both the advertised output schema and result validation. Keep the existing wire shape and the behavior of tools that opt out of structured output.

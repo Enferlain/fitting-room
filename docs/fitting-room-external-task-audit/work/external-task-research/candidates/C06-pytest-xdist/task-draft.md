@@ -1,0 +1,1 @@
+Two local workers use `--dist worksteal`. Explain what the controller and donor own during a steal request, what happens if one requested test has already been prefetched on the donor, and how pending work is treated if the donor dies before answering. Trace the relevant events. Use a concrete queue timeline rather than general multiprocessing advice.

@@ -1,0 +1,4 @@
+pending [('values', ['A'])]
+latest resume {'values': ['A', 'B']} ['A', 'B', 'B']
+pending [('values', ['A'])]
+explicit checkpoint {'values': ['A', 'B']} ['A', 'A', 'B', 'B']

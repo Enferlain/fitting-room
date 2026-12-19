@@ -1,0 +1,1 @@
+A decoder reuses a captured graph and receives a new page table at the same batch size. Explain which inputs can change for the supplied fixed wrapper and what requires a new plan or capture. Design a replay/eager comparison that would detect using the old page table and explain what observations would justify the conclusion.

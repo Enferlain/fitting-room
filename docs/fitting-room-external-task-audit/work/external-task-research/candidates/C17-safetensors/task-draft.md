@@ -1,0 +1,1 @@
+A prefetch loader has handed tensor A to the caller while another thread waits for tensor B. The loader then closes or a worker reports a failure. Trace which components own each allocation, what wakes each waiter, what can be returned by the outstanding take, and why a Python borrow error was possible in a previous implementation.

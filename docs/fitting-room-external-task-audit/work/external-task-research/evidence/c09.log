@@ -1,0 +1,6 @@
+parent congruence while pending: false
+parent congruence after rebuild: true
+first: root=1 extraction=(f a) hooks=1
+recovered graph: extraction=(f a) runner roots=0 hooks=1
+limit=1 extraction=(g a) iterations=1
+limit=2 extraction=a iterations=2

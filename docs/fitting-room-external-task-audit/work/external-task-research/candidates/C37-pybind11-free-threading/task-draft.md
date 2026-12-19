@@ -1,0 +1,1 @@
+Review a proposal to add a reusable memoized report formatter to a pybind11 extension. Calls within one interpreter can share a cached Python value. A second interpreter can use a different formatting callback, and may be destroyed and re-created. Evaluate the proposed global cache and describe how you would measure correctness on normal CPython and 3.14t.

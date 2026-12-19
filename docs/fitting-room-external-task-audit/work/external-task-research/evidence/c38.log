@@ -1,0 +1,12 @@
+Test project /workspace/scratch/3a78a18fbe20/research/gap/llama-build
+    Start 46: test-download-model
+1/2 Test #46: test-download-model ..............   Passed   11.04 sec
+    Start 47: test-llama-context-model
+2/2 Test #47: test-llama-context-model .........   Passed    0.30 sec
+
+100% tests passed out of 2
+
+Label Time Summary:
+model behavior backend    =   0.30 sec*proc (1 test)
+
+Total Test time (real) =  11.34 sec

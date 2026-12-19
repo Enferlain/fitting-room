@@ -1,0 +1,35 @@
+cold
+ninja: not creating a jobserver pool: no parallelism (-j1) specified
+[1/3] /workspace/scratch/3a78a18fbe20/research/venv/bin/python generate.py
+[2/3] cp gen.h use_header
+[3/3] cp generated.txt use_manifest
+ninja: warning: ignoring jobserver: Explicit parallelism specified []
+ninja explain: output gen.h doesn't exist
+ninja explain: gen.h is dirty
+ninja explain: generated.txt is dirty
+
+edit
+ninja: not creating a jobserver pool: no parallelism (-j1) specified
+[1/3] /workspace/scratch/3a78a18fbe20/research/venv/bin/python generate.py
+[2/2] cp generated.txt use_manifest
+ninja: warning: ignoring jobserver: Explicit parallelism specified []
+ninja explain: recorded mtime of gen.h older than most recent input input (1795198240550737479 vs 1795198240589781531)
+ninja explain: generated.txt is dirty
+
+warm, log retained
+ninja: not creating a jobserver pool: no parallelism (-j1) specified
+ninja: no work to do.
+ninja: warning: ignoring jobserver: Explicit parallelism specified []
+
+warm, log removed
+ninja: not creating a jobserver pool: no parallelism (-j1) specified
+[1/3] /workspace/scratch/3a78a18fbe20/research/venv/bin/python generate.py
+[2/3] cp gen.h use_header
+[3/3] cp generated.txt use_manifest
+ninja: warning: ignoring jobserver: Explicit parallelism specified []
+ninja explain: output gen.h older than most recent input input (1795198240550698612 vs 1795198240589781531)
+ninja explain: gen.h is dirty
+ninja explain: command line not found in log for use_header
+ninja explain: generated.txt is dirty
+ninja explain: command line not found in log for use_manifest
+

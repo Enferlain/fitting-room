@@ -1,0 +1,18 @@
+/workspace/scratch/3a78a18fbe20/research/venv/lib/python3.12/site-packages/torch/_dynamo/pgo.py:605: UserWarning: dynamo_pgo force disabled by torch.compiler.config.force_disable_caches
+  warn_once(
+W1120 19:14:42.659000 9 torch/_inductor/debug.py:587] [0/0] model__0_inference_0 debug trace: /workspace/scratch/3a78a18fbe20/research/gap/torch_compile_debug/run_2026_11_20_19_14_21_896106-pid_9/torchinductor/model__0_inference_0.0
+torch 2.15.0+cpu d0f2af8b66b20da4baa50644c0cd3f887a2eae2e
+False 4 [4, 5] {'calls_captured': 3, 'unique_graphs': 1}
+W1120 19:14:43.963000 9 torch/_inductor/debug.py:587] [0/1] model__1_inference_1 debug trace: /workspace/scratch/3a78a18fbe20/research/gap/torch_compile_debug/run_2026_11_20_19_14_21_896106-pid_9/torchinductor/model__1_inference_1.1
+False 9 [9, 5] {'calls_captured': 6, 'unique_graphs': 2}
+W1120 19:14:45.127000 9 torch/_inductor/debug.py:587] [0/2] model__2_inference_2 debug trace: /workspace/scratch/3a78a18fbe20/research/gap/torch_compile_debug/run_2026_11_20_19_14_21_896106-pid_9/torchinductor/model__2_inference_2.2
+False 13 [13, 5] {'calls_captured': 9, 'unique_graphs': 3}
+False 9 [9, 5] {'calls_captured': 9, 'unique_graphs': 3}
+/workspace/scratch/3a78a18fbe20/research/venv/lib/python3.12/site-packages/torch/_dynamo/pgo.py:605: UserWarning: dynamo_pgo force disabled by torch.compiler.config.force_disable_caches
+  warn_once(
+W1120 19:14:46.309000 9 torch/_inductor/debug.py:587] [0/0] model__3_inference_3 debug trace: /workspace/scratch/3a78a18fbe20/research/gap/torch_compile_debug/run_2026_11_20_19_14_21_896106-pid_9/torchinductor/model__3_inference_3.3
+None 4 [4, 5] {'calls_captured': 3, 'unique_graphs': 1}
+W1120 19:14:47.817000 9 torch/_inductor/debug.py:587] [0/1] model__4_inference_4 debug trace: /workspace/scratch/3a78a18fbe20/research/gap/torch_compile_debug/run_2026_11_20_19_14_21_896106-pid_9/torchinductor/model__4_inference_4.4
+None 9 [9, 5] {'calls_captured': 6, 'unique_graphs': 2}
+None 13 [13, 5] {'calls_captured': 6, 'unique_graphs': 2}
+None 9 [9, 5] {'calls_captured': 6, 'unique_graphs': 2}

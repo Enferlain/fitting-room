@@ -1,0 +1,1 @@
+Design a backward-compatible way for an asynchronous client to obtain a fresh worker identity snapshot while periodic summary polling continues. Use the supplied out-of-order completion timeline. State what synchronous and asynchronous callers can rely on today, then propose API and test semantics for the new behavior.

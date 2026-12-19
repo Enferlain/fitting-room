@@ -1,0 +1,1 @@
+Two evaluations reuse the same agent object and enable different tool retry limits. Use the supplied fake-provider transcript to account for every attempt and determine which failures change the next request. Explain whether one evaluation's tool retry state can affect the other.

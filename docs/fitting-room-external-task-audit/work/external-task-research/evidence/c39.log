@@ -1,0 +1,30 @@
+Resolved 1 package in 7.28s
+Prepared 1 package in 64ms
+Installed 1 package in 4ms
+ + expecttest==0.3.0
+.                                                                     [100%]
+=============================== warnings summary ===============================
+test/quantization/pt2e/test_representation.py::TestPT2ERepresentation::test_dynamic_linear_4bit_groupwise
+test/quantization/pt2e/test_representation.py::TestPT2ERepresentation::test_dynamic_linear_4bit_groupwise
+test/quantization/pt2e/test_representation.py::TestPT2ERepresentation::test_dynamic_linear_4bit_groupwise
+test/quantization/pt2e/test_representation.py::TestPT2ERepresentation::test_dynamic_linear_4bit_groupwise
+test/quantization/pt2e/test_representation.py::TestPT2ERepresentation::test_dynamic_linear_4bit_groupwise
+test/quantization/pt2e/test_representation.py::TestPT2ERepresentation::test_dynamic_linear_4bit_groupwise
+test/quantization/pt2e/test_representation.py::TestPT2ERepresentation::test_dynamic_linear_4bit_groupwise
+test/quantization/pt2e/test_representation.py::TestPT2ERepresentation::test_dynamic_linear_4bit_groupwise
+test/quantization/pt2e/test_representation.py::TestPT2ERepresentation::test_dynamic_linear_4bit_groupwise
+  /workspace/scratch/3a78a18fbe20/research/repos/ao/torchao/quantization/pt2e/utils.py:1261: FutureWarning: `treespec.children_specs` is deprecated. Use `treespec.child(index)` to access a single child, or `treespec.children()` to get all children.
+    args_spec = in_spec.children_specs[0]
+
+test/quantization/pt2e/test_representation.py::TestPT2ERepresentation::test_dynamic_linear_4bit_groupwise
+test/quantization/pt2e/test_representation.py::TestPT2ERepresentation::test_dynamic_linear_4bit_groupwise
+test/quantization/pt2e/test_representation.py::TestPT2ERepresentation::test_dynamic_linear_4bit_groupwise
+test/quantization/pt2e/test_representation.py::TestPT2ERepresentation::test_dynamic_linear_4bit_groupwise
+test/quantization/pt2e/test_representation.py::TestPT2ERepresentation::test_dynamic_linear_4bit_groupwise
+test/quantization/pt2e/test_representation.py::TestPT2ERepresentation::test_dynamic_linear_4bit_groupwise
+  /workspace/scratch/3a78a18fbe20/research/repos/ao/torchao/quantization/pt2e/utils.py:1276: FutureWarning: `treespec.children_specs` is deprecated. Use `treespec.child(index)` to access a single child, or `treespec.children()` to get all children.
+    args_spec.children_specs.append(treespec_leaf())
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 8 deselected, 15 warnings, 3 subtests passed in 15.55s
+

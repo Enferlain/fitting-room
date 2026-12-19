@@ -1,0 +1,1 @@
+A pass eliminates the backing slot in one nested-control-flow module but retains a similar slot in another. Trace the decisive difference, then annotate the legal transformation with the values reaching the final load. Explain what a dialect author has to guarantee before enabling the same transformation.

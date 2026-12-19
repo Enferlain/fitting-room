@@ -1,0 +1,1 @@
+A workflow fans out to two local tasks. One task succeeds and the other fails. Using the supplied traces, explain why running again with the saved thread configuration and running from an explicitly selected checkpoint can produce the same output while calling different tasks. Identify what can safely be assumed about external effects.

@@ -19,6 +19,19 @@ Porting the batch into this repo's Harbor/Podman task format is the OpenSpec cha
 
 Batch-01 recommendation: C35, C02, C45, C37, C04, C13, C48. C06 and C08 are the strongest alternates. C10 and C16 were dropped; C11 and C14 were deferred.
 
+## The full audit (published)
+
+The complete 20 November audit is in the repo at
+[`../fitting-room-external-task-audit/`](../fitting-room-external-task-audit/work/external-task-research/README.md):
+per-candidate `candidate.md`, `task-draft.md`, `author.md` and `feasibility.md`,
+contamination controls, scores and probe logs. It is the same 208 files as the
+original archive. The corrected research report is
+[`../fitting-room-external-task-research.md`](../fitting-room-external-task-research.md).
+The user decided on 2026-12-19 to publish both. They describe designs and hints
+(for example the source files C02's answer cites, or the API C35's probe uses), not
+expected answers or verifiers. The excerpts in this folder were written before that
+decision and trimmed two answer-bearing notes.
+
 ## What's not here (private, local only)
 
 This repo is public. Anything that reveals an answer would spoil a task for models trained on public code, so it stays out of git. It lives in the gitignored `work/domain-tasks/`:
@@ -26,7 +39,7 @@ This repo is public. Anything that reveals an answer would spoil a task for mode
 | Path | Contents |
 |---|---|
 | `archive/` | The original zips and the baseline research report, byte for byte |
-| `private/audit/` | Full audit: README with the per-candidate rationale, contamination controls, per-candidate `candidate.md` / `task-draft.md` / `author.md` / `feasibility.md`, probe logs |
+| `private/audit/` | Working copy of the full audit, which is also published (see below) |
 | `private/author/<id>/` | Batch-01 author material: reports, oracle, alternative, near-miss, expected answers, verifiers, `staging.json` digests, validation runs |
 | `private/trials/<id>/` | Batch-01 trial trees as the agent sees them. These contain no answers, but they bundle upstream source (37 MB). The port materializes them from upstream clones instead. |
 | `private/runtime/` | Same as `runtime/` above |
