@@ -220,5 +220,45 @@ def test_agy_cli_provider_rejects_errors_and_tool_use(tmp_path):
     with pytest.raises(J.JudgeError, match="unexpected tool use"):
         J.ask(judge, "prompt", "*")
 
-    with pytest.raises(J.JudgeError, match="safe limit"):
+    with pytest.raises(J.JudgeTooLarge, match="safe limit"):
         J.ask(judge, "x" * J.AGY_MAX_PROMPT_CHARS, "*")
+
+
+def test_panel_skips_oversized_judge_and_fails_if_none_left(tmp_path):
+    root, task = _root(tmp_path, {
+        "one": _reply((1, "yes", "several reasons"), (2, "no", "")),
+        "two": _reply((1, "no", ""), (2, "no", "")),
+    })  # fmt: skip
+    panel = J.load_setup("panel", root)
+    # Judge "two" uses agy-cli so the oversized prompt triggers JudgeTooLarge.
+    panel.judges[1].provider = "agy-cli"
+    big = "x" * J.AGY_MAX_PROMPT_CHARS
+    verdict = J.judge_submission(panel, task, {"answer.md": f"{ANSWER}\n{big}"}, root=root)
+    assert verdict["judges"] == ["one"]
+    assert list(verdict["skipped"]) == ["two"]
+    assert verdict["items"]["1"]["verdict"] == "yes"
+    # If every judge hits its size limit, fail loudly.
+    panel.judges[0].provider = "agy-cli"
+    with pytest.raises(J.JudgeError, match="could handle this prompt"):
+        J.judge_submission(panel, task, {"answer.md": big}, root=root)
+
+
+def test_calibrate_accepts_multiple_case_dirs(tmp_path):
+    root, task = _root(tmp_path, {
+        "one": _reply((1, "yes", "several reasons"), (2, "no", "")),
+        "two": _reply((1, "yes", "several reasons"), (2, "no", "")),
+    })  # fmt: skip
+    pos, neg = tmp_path / "pos", tmp_path / "neg"
+    for base, name, expected in (
+        (pos, "ref", '"1" = "yes"'),
+        (neg, "orig", '"2" = "no"'),
+    ):
+        (base / name / "submission").mkdir(parents=True)
+        (base / name / "submission/answer.md").write_text(ANSWER)
+        (base / name / "case.toml").write_text(
+            f'task = "tasks/demo/census"\n[expected]\n{expected}\n'
+        )
+    record = J.calibrate(J.load_setup("panel", root), [pos, neg], threshold=0.8, root=root)
+    assert {row["case"] for row in record["cases"]} == {"ref", "orig"}
+    assert record["sources"] == [str(pos), str(neg)]
+    assert record["agreement"] == 1.0 and record["passed"] is True

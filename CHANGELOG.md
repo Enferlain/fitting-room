@@ -4,6 +4,11 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Fixed two `fr judge` gaps: `fr judge calibrate` now accepts multiple `<cases>`
+  directories so positive and negative sets record together in one pass, and
+  multi-judge panels now skip a judge that hits its prompt size limit
+  (`JudgeTooLarge`, recorded under `skipped`) rather than aborting the trial
+  while other judges can grade it.
 - Added an `agy-cli` judge provider and `configs/judges/gemini-helium-medium.toml`
   so `fr judge` can grade through a logged-in Antigravity CLI (`agy`) using
   `stream-json` on stdin (no API key needed; supports both Gemini and Claude

@@ -318,7 +318,9 @@ def judge_cases(
 @judge_app.command("calibrate")
 def judge_calibrate(
     setup: str = typer.Argument(..., help="Judge setup: configs/judges/<setup>.toml or a path"),
-    cases: Path = typer.Argument(..., help="Directory of known-answer cases (<case>/case.toml)"),
+    cases: list[Path] = typer.Argument(
+        ..., help="One or more directories of known-answer cases (<case>/case.toml)"
+    ),
     threshold: float = typer.Option(0.8, help="Agreement needed to pass"),
     jobs: int = typer.Option(4, help="Cases judged at a time"),
 ) -> None:

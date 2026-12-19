@@ -94,7 +94,9 @@ optional `effort`, `temperature`, `base_url` and `api_key_env`. Providers:
   executable. Unlike `claude-cli`, `agy` saves conversation records in its CLI
   history, and silently truncates stdin prompts between 180k and 220k chars, so
   `fr judge` refuses prompts above 195k chars on `agy-cli` (use `claude-cli` or
-  an API provider for larger submissions such as `selector-provenance`).
+  an API provider for larger submissions such as `selector-provenance`). In a
+  panel, a judge that hits its size limit is skipped and recorded under
+  `skipped`; if no judge can handle the prompt, the trial fails loudly.
 - `openai`: any OpenAI-compatible endpoint, including local llama-swap.
 - `static`: canned replies, for tests and dry runs.
 
@@ -107,7 +109,7 @@ medium effort through `agy-cli`.
 |---|---|
 | `fr judge run <setup> <results...>` | Judges every trial whose task has `tests/rubric.md` and writes `judge/<setup id>.json` in the trial |
 | `fr judge cases <out> <results...>` | Builds known-answer cases from oracle runs: each task's reference must earn "yes" on every item |
-| `fr judge calibrate <setup> <cases>` | Runs the setup on the cases, reports agreement per case and item, and records the result in `work/judge-calibration/` |
+| `fr judge calibrate <setup> <cases...>` | Runs the setup on one or more known-answer case directories (e.g. positive + negative sets together), reports agreement per case and item, and records the result in `work/judge-calibration/` |
 | `fr report <results...>` | Adds a rubric section per judge version, marked provisional unless that exact setup passed calibration |
 
 Guards, whichever model judges:

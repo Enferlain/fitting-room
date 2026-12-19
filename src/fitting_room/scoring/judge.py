@@ -24,6 +24,7 @@ import subprocess
 import tempfile
 import tomllib
 import urllib.request
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -51,6 +52,10 @@ PROVIDERS = ("anthropic", "openai", "claude-cli", "agy-cli", "static")
 
 class JudgeError(Exception):
     pass
+
+
+class JudgeTooLarge(JudgeError):
+    """Prompt exceeds a specific judge provider's safe input limit."""
 
 
 @dataclass
@@ -282,7 +287,7 @@ def _ask_agy_cli(judge: Judge, prompt: str) -> str:
         argv += ["--effort", judge.effort]
     content = f"{SYSTEM}\n\nDo not call any tools; grade only from the text below.\n\n{prompt}"
     if len(content) > AGY_MAX_PROMPT_CHARS:
-        raise JudgeError(
+        raise JudgeTooLarge(
             f"judge {judge.name}: prompt is {len(content)} chars, above agy-cli's safe limit "
             f"({AGY_MAX_PROMPT_CHARS}); use claude-cli or an API provider for this trial"
         )
@@ -389,15 +394,23 @@ def judge_submission(
         raise JudgeError(f"{rubric}: no numbered items")
     version = f"{setup.id}+{setup.digest}+{hashlib.sha256(rubric_text.encode()).hexdigest()[:8]}"
     prompt = build_prompt((task / "instruction.md").read_text(), items, files, trace or [])
-    per_judge, raw = {}, {}
+    per_judge, raw, skipped = {}, {}, {}
     for judge in eligible(setup, agent_model, root):
-        reply = ask(judge, prompt, key)
+        try:
+            reply = ask(judge, prompt, key)
+        except JudgeTooLarge as error:
+            skipped[judge.name] = str(error)
+            continue
         parsed = parse_reply(reply)
         raw[judge.name] = parsed
         per_judge[judge.name] = {n: grounded(parsed.get(n), files) for n, _ in items}
+    if not per_judge:
+        raise JudgeError(
+            f"no judge in {setup.id} could handle this prompt ({'; '.join(skipped.values())})"
+        )
     combined = combine(per_judge, [n for n, _ in items], setup.aggregate)
     counted = [v for v in combined.values() if v["verdict"] != "split"]
-    return {
+    result = {
         "judge_version": version,
         "judges": list(per_judge),
         "aggregate": setup.aggregate,
@@ -415,6 +428,9 @@ def judge_submission(
         "total": len(items),
         "raw": raw,
     }
+    if skipped:
+        result["skipped"] = skipped
+    return result
 
 
 def judge_trial(
@@ -452,14 +468,21 @@ def _read(path: Path) -> dict:
 
 
 def calibrate(
-    setup: Setup, cases: Path, *, threshold: float = 0.8, jobs: int = 1, root: Path = ROOT
+    setup: Setup,
+    cases: Path | Sequence[Path],
+    *,
+    threshold: float = 0.8,
+    jobs: int = 1,
+    root: Path = ROOT,
 ) -> dict:
-    """Run the setup on known-answer cases and report agreement.
+    """Run the setup on one or more known-answer case directories and report agreement.
 
     A case is a directory with ``case.toml`` (``task`` = task directory, ``expected`` =
     ``{"1" = "yes", ...}``, any subset of items) and ``submission/`` with the files.
     ``jobs`` cases are judged at a time.
     """
+    case_dirs = [cases] if isinstance(cases, Path) else list(cases)
+    case_tomls = [p for d in case_dirs for p in sorted(d.glob("*/case.toml"))]
 
     def one(case_toml: Path) -> tuple[dict, int, int]:
         case = tomllib.loads(case_toml.read_text())
@@ -490,7 +513,7 @@ def calibrate(
     from concurrent.futures import ThreadPoolExecutor
 
     with ThreadPoolExecutor(max(1, jobs)) as pool:
-        results = list(pool.map(one, sorted(cases.glob("*/case.toml"))))
+        results = list(pool.map(one, case_tomls))
     rows = [r for r, _, _ in results]
     agree = sum(a for _, a, _ in results)
     total = sum(t for _, _, t in results)
@@ -498,6 +521,7 @@ def calibrate(
     return {
         "setup": setup.id,
         "digest": setup.digest,
+        "sources": [str(d) for d in case_dirs],
         "cases": rows,
         "agreement": rate,
         "threshold": threshold,
