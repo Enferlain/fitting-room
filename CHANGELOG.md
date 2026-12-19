@@ -2,6 +2,38 @@
 
 Landed progress, newest first. Planning and task status live under `openspec/changes/`.
 
+## 2026-12-19
+
+- Reached 50 personal tasks with ten review-anchored pytortch tasks built
+  from the Antigravity sessions. They measure the work, not review-following:
+  - Implementation tasks: dtype facts, FP8 storage, strided outputs, float64
+    storage. The agent gets the original request at the pre-implementation
+    commit. The functional gate is tests plus repo checks. A separate findings
+    score comes from hidden behavioral tests derived from the external review.
+    Each such test fails on the original agent's reviewed commit and passes on
+    the fix. Rewards are `{reward, functional, findings, findings_avoided,
+    findings_total}`.
+  - Planning and research tasks: FP8, float64, numerical-types audit and
+    warm-dispatch OpenSpec plans, plus the FP8 conversion research. One rubric
+    item per reviewer correction. The original and revised artifacts form judge
+    calibration pairs.
+  - Narrow-integer timing qualification, on one GPU: a hard results and
+    inventory gate, plus a rubric on honest reporting of measured slowdowns.
+- All ten passed a no-op control and their reference runs on seeds matching
+  their vendored sources. Planning and research variants failed for their
+  intended reasons. Each implementation task's reference got full findings
+  credit while the original commit passed the gate with none. Leak probes were
+  clean. The implementation verifiers re-run failed tests once by node id,
+  because CUPTI drops kernel events under GPU load.
+- Four Qwen4 smoke runs finished before the queue was stopped:
+  - dtype facts: functional pass, avoided 1 of 2 review findings (the original
+    agent's F01 miss repeated).
+  - FP8 research: hard checks pass.
+  - FP8 storage: functional fail.
+  - float64: reached the 4 h hang guard.
+  Agent time was 80-240 min per task, and 75-85% of it was model inference.
+  Setup took 1-6 min and grading 0-5 min. The other six tasks have no smoke run.
+
 ## 2026-12-18
 
 - Fixed pytortch trials that silently built against the seed's vendored
