@@ -109,7 +109,7 @@ medium effort through `agy-cli`.
 |---|---|
 | `fr judge run <setup> <results...>` | Judges every trial whose task has `tests/rubric.md` and writes `judge/<setup id>.json` in the trial |
 | `fr judge cases <out> <results...>` | Builds known-answer cases from oracle runs: each task's reference must earn "yes" on every item |
-| `fr judge calibrate <setup> <cases...>` | Runs the setup on one or more known-answer case directories (e.g. positive + negative sets together), reports agreement per case and item, and records the result in `work/judge-calibration/` |
+| `fr judge calibrate <setup> <cases...>` | Runs the setup on one or more known-answer case directories (e.g. positive + negative sets together), records oversized cases as `skipped`, reports agreement per case and item, and records the result in `work/judge-calibration/` |
 | `fr report <results...>` | Adds a rubric section per judge version, marked provisional unless that exact setup passed calibration |
 
 Guards, whichever model judges:
@@ -162,6 +162,14 @@ cases more than at the judges:
 
 Submission files are cut at 400,000 characters each. The limit was 60,000, which
 hid two thirds of the 185 KB hermes-boundary patch.
+
+Combined calibration on 2026-12-19 (`work/judge-cases` +
+`work/judge-cases-negative`, 31 cases) for `gemini-helium-medium-v1` passed at
+**94.1%** across 30 graded cases (`selector-provenance` skipped at 293k chars),
+with run-to-run variance noted on `m3-design-directives` (42.9% vs 100% earlier).
+Ten of the 11 retained Qwen4 trials (`fitting-room-kap.36`) are now scored with
+`gemini-helium-medium-v1` and show `(calibrated)` in `fr report`; only
+`selector-provenance__enu59wZ` (295k chars) exceeds `agy-cli`'s 195k limit.
 
 `configs/judges/dry-run.toml` runs the whole path offline with canned replies.
 Known-answer cases also hold verdicts for originals (expected "no" on the corrected

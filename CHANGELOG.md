@@ -4,6 +4,13 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Calibrated `gemini-helium-medium-v1` on the combined positive + negative sets
+  (`work/judge-cases` + `work/judge-cases-negative`): **94.1%** across 30 graded
+  cases (`selector-provenance` recorded as `skipped` at 293k chars; `fr judge
+  calibrate` now records oversized cases as skipped instead of aborting).
+  Scored 10 of the 11 retained Qwen4 trials (`fitting-room-kap.36`) with
+  `gemini-helium-medium-v1` (`fr report` shows all 10 as calibrated); only
+  `selector-provenance__enu59wZ` (295k chars) exceeds `agy-cli`'s 195k limit.
 - Fixed two `fr judge` gaps: `fr judge calibrate` now accepts multiple `<cases>`
   directories so positive and negative sets record together in one pass, and
   multi-judge panels now skip a judge that hits its prompt size limit

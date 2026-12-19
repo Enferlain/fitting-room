@@ -237,10 +237,18 @@ def test_panel_skips_oversized_judge_and_fails_if_none_left(tmp_path):
     assert verdict["judges"] == ["one"]
     assert list(verdict["skipped"]) == ["two"]
     assert verdict["items"]["1"]["verdict"] == "yes"
-    # If every judge hits its size limit, fail loudly.
+    # If every judge hits its size limit, fail loudly with JudgeTooLarge.
     panel.judges[0].provider = "agy-cli"
-    with pytest.raises(J.JudgeError, match="could handle this prompt"):
+    with pytest.raises(J.JudgeTooLarge, match="could handle this prompt"):
         J.judge_submission(panel, task, {"answer.md": big}, root=root)
+    # calibrate() records oversized cases as skipped instead of aborting.
+    cases = tmp_path / "big-cases"
+    (cases / "huge/submission").mkdir(parents=True)
+    (cases / "huge/submission/answer.md").write_text(big)
+    (cases / "huge/case.toml").write_text('task = "tasks/demo/census"\n[expected]\n"1" = "yes"\n')
+    rec = J.calibrate(panel, cases, root=root)
+    assert rec["skipped_cases"] == 1 and rec["cases"][0]["skipped"]
+    assert rec["agreement"] is None and rec["passed"] is False
 
 
 def test_calibrate_accepts_multiple_case_dirs(tmp_path):

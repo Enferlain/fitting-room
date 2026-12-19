@@ -339,7 +339,10 @@ def judge_calibrate(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(record, indent=1) + "\n")
     for row in record["cases"]:
-        typer.echo(f"{row['case']}: agreement {row['agreement']} mismatched {row['mismatched']}")
+        if row.get("skipped"):
+            typer.echo(f"{row['case']}: skipped ({row['skipped']})")
+        else:
+            typer.echo(f"{row['case']}: agreement {row['agreement']} mismatched {row['mismatched']}")
     outcome = "passed" if record["passed"] else "not passed"
     typer.echo(f"{chosen.id}: agreement {record['agreement']} -> {outcome} ({out})")
 

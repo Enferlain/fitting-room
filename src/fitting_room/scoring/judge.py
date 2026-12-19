@@ -405,7 +405,7 @@ def judge_submission(
         raw[judge.name] = parsed
         per_judge[judge.name] = {n: grounded(parsed.get(n), files) for n, _ in items}
     if not per_judge:
-        raise JudgeError(
+        raise JudgeTooLarge(
             f"no judge in {setup.id} could handle this prompt ({'; '.join(skipped.values())})"
         )
     combined = combine(per_judge, [n for n, _ in items], setup.aggregate)
@@ -491,9 +491,22 @@ def calibrate(
             p.relative_to(submission).as_posix(): p.read_text(errors="replace")[:MAX_FILE_CHARS]
             for p in sorted(submission.rglob("*")) if p.is_file()
         }  # fmt: skip
-        verdict = judge_submission(
-            setup, root / case["task"], files, key=case_toml.parent.name, root=root
-        )
+        try:
+            verdict = judge_submission(
+                setup, root / case["task"], files, key=case_toml.parent.name, root=root
+            )
+        except JudgeTooLarge as error:
+            return (
+                {
+                    "case": case_toml.parent.name,
+                    "agreement": None,
+                    "skipped": str(error),
+                    "mismatched": [],
+                    "reasons": {},
+                },
+                0,
+                0,
+            )
         expected = {str(k): v for k, v in case.get("expected", {}).items()}
         matches = {
             k: verdict["items"][k]["verdict"] == v
@@ -518,12 +531,14 @@ def calibrate(
     agree = sum(a for _, a, _ in results)
     total = sum(t for _, _, t in results)
     rate = agree / total if total else None
+    skipped_cases = sum(1 for r in rows if r.get("skipped"))
     return {
         "setup": setup.id,
         "digest": setup.digest,
         "sources": [str(d) for d in case_dirs],
         "cases": rows,
         "agreement": rate,
+        "skipped_cases": skipped_cases,
         "threshold": threshold,
         "passed": rate is not None and rate >= threshold,
     }
