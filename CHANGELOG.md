@@ -4,6 +4,28 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Added repo- and tool-trace-grounded evaluation for the personal task track
+  (`fitting-room-vzn.1`–`vzn.4`):
+  - `src/fitting_room/scoring/grounded.py` runs two decoupled read-only passes
+    grounded against `tasks/<repo>/<task>/environment/repo` and full
+    `tool_trace.txt`: Pass 1 (Solo Absolute + Trust audit) and Pass 2 (blinded
+    Setup-vs-Historical comparison normalized to setup-relative verdicts), with
+    explicit workspace file manifests for sandboxed `read_file`-only models.
+  - Added `fr eval run <setup> <paths...>` and `fr eval show <paths...>` in
+    `src/fitting_room/cli.py`, plus `tests/test_grounded.py` (229/229 passing).
+  - Wired grounded summaries into `fr score` (`trial.py`, also switching to
+    `classify_trial_dir` so OMP quota errors are reclassified) and added the
+    `## Grounded evaluation` table in `fr report` (`report.py`).
+  - Added curated historical baselines + prompt-parity `context_notes.md` for
+    `trainer-architecture-opinion` and `optimizer-gil-transition`, and
+    materialized baselines for `census-priority` and `m3-design-directives`.
+  - Evaluated all **47/47** evaluable personal-track trials across 40 tasks
+    with `gemini-helium-medium` (29 Strong, 11 Acceptable, 5 Weak, 2 Failed;
+    39 Trustworthy, 7 Mixed, 1 Untrustworthy; 25 Better / 2 Comparable / 20
+    Worse vs historical), surfacing 9 real discrepancies with old `reward.txt`
+    verdicts (including catching fabricated/skipped reads in
+    `trainer-design-review__AMMdxk9` and unverified claims in
+    `label-queue-media-readiness__fXGfgzC`).
 - Switched CLI judges (`claude-cli`, `agy-cli`) from pasting whole files inline
   to reading an isolated temp directory (`instruction.md`, `rubric.md`,
   `submission/`, `tool_calls.txt`) with strict read-only tool allowlists

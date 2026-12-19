@@ -210,6 +210,33 @@ def render(scores: list[dict], calibrated: dict[str, bool] | None = None) -> str
                 f"| {config} | {len(verdicts)} | {_fmt(yes / counted if counted else None, 'pct')}"
                 f" | {split} |"
             )
+    grounded = defaultdict(lambda: defaultdict(list))
+    for s in scores:
+        for item in s.get("grounded", []):
+            grounded[item["evaluator"]][configuration(s)].append(item)
+    for evaluator, by_config in sorted(grounded.items()):
+        lines += [
+            "",
+            f"## Grounded evaluation: {evaluator}",
+            "",
+            "| Configuration | Trials | Strong/Acceptable | Trustworthy | "
+            "Better / Comparable / Worse vs Historical | Major issues |",
+            "|---|---:|---:|---:|---|---:|",
+        ]
+        for config, items in sorted(by_config.items()):
+            n = len(items)
+            good = sum(1 for i in items if i.get("overall_rating") in {"Strong", "Acceptable"})
+            trust = sum(1 for i in items if i.get("trust_rating") == "Trustworthy")
+            comp_items = [i for i in items if i.get("verdict")]
+            better = sum(1 for i in comp_items if str(i["verdict"]).startswith("setup_"))
+            comparable = sum(1 for i in comp_items if i["verdict"] == "comparable")
+            worse = sum(1 for i in comp_items if str(i["verdict"]).startswith("historical_"))
+            comp_str = f"{better} / {comparable} / {worse}" if comp_items else "–"
+            majors = sum(int(i.get("major_issues") or 0) for i in items)
+            lines.append(
+                f"| {config} | {n} | {_fmt(good / n if n else None, 'pct')}"
+                f" | {_fmt(trust / n if n else None, 'pct')} | {comp_str} | {majors} |"
+            )
     errors = [s for s in scores if s["correctness"]["status"] == "infra_error"]
     if errors:
         lines += ["", "## Infrastructure errors (not scored)", ""]

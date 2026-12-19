@@ -694,5 +694,70 @@ def serve_smoke_cmd(
         raise typer.Exit(1)
 
 
+eval_app = typer.Typer(help="Repo- and trace-grounded evaluation for personal tasks.")
+app.add_typer(eval_app, name="eval")
+
+
+@eval_app.command("run")
+def eval_run(
+    setup: str = typer.Argument(..., help="Judge setup name or TOML path (e.g. gemini-helium-medium)"),
+    paths: list[Path] = typer.Argument(..., help="Trial directories or run/campaign directories"),
+    tasks_root: Path = typer.Option(Path("tasks"), help="Tasks root directory"),
+    jobs: int = typer.Option(4, "--jobs", "-j", help="Parallel evaluation workers"),
+    solo_only: bool = typer.Option(False, "--solo-only", help="Run only Pass 1 (Solo Absolute + Trust audit)"),
+    force: bool = typer.Option(False, "--force", help="Re-evaluate even if matching grounded verdict exists"),
+) -> None:
+    """Run decoupled repo- and trace-grounded evaluation on stored trials."""
+    import json
+
+    from fitting_room.scoring.grounded import discover_trials, evaluate_trials, format_grounded_record
+
+    trials = discover_trials(paths)
+    if not trials:
+        typer.echo("error: no trials found under the supplied paths", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"Evaluating {len(trials)} trial(s) with {setup} (jobs={jobs}, solo_only={solo_only})...")
+    results = evaluate_trials(
+        setup, trials, tasks_root, jobs=jobs, solo_only=solo_only, force=force
+    )
+    failures = 0
+    for trial, out_path, err in results:
+        if err or out_path is None:
+            failures += 1
+            typer.echo(f"FAIL {trial.name}: {err}", err=True)
+            continue
+        rec = json.loads(out_path.read_text(encoding="utf-8"))
+        typer.echo(format_grounded_record(rec))
+    if failures:
+        typer.echo(f"{failures}/{len(trials)} trial(s) failed evaluation", err=True)
+        raise typer.Exit(1)
+
+
+@eval_app.command("show")
+def eval_show(
+    paths: list[Path] = typer.Argument(..., help="Grounded JSON files, trial dirs, or campaign dirs"),
+    judge: str = typer.Option("", "--judge", help="Filter to a specific judge name"),
+) -> None:
+    """Show saved repo- and trace-grounded evaluation verdicts."""
+    import json
+
+    from fitting_room.scoring.grounded import format_grounded_record
+
+    files: list[Path] = []
+    for p in paths:
+        if p.is_file() and p.suffix == ".json":
+            files.append(p)
+        elif p.is_dir():
+            for g in sorted(p.rglob("grounded/*.json")):
+                if not judge or g.stem == judge:
+                    files.append(g)
+    if not files:
+        typer.echo("No grounded evaluation files found.")
+        return
+    for f in files:
+        rec = json.loads(f.read_text(encoding="utf-8"))
+        typer.echo(format_grounded_record(rec))
+
+
 if __name__ == "__main__":
     app()

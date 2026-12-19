@@ -17,7 +17,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from fitting_room.outcomes import classify
+from fitting_room.outcomes import classify_trial_dir
 
 SCORES_NAME = "scores.json"
 SCORES_SCHEMA = 1
@@ -249,7 +249,7 @@ def score_trial(trial: Path, *, root: Path = ROOT) -> dict:
     result = _read_json(trial / "result.json") or {}
     sidecar = _read_json(trial / "fitting_room.json") or {}
     trajectory = _read_json(trial / "agent/trajectory.json")
-    outcome = classify(result)
+    outcome = classify_trial_dir(trial)
     run = sidecar.get("run") or {}
     if not run:
         # Jobs that never finished have no sidecar: fall back to the run's own config.
@@ -292,8 +292,10 @@ def score_trial(trial: Path, *, root: Path = ROOT) -> dict:
             "name": result.get("task_name"),
             "path": task_path,
             "version": task.get("version"),
+            "grading": meta.get("grading"),
         },
         "judge_version": None,
+        "grounded": _grounded_summaries(trial),
         "correctness": {
             "status": outcome.status.value,
             "reward": outcome.reward,
@@ -340,6 +342,29 @@ def score_trial(trial: Path, *, root: Path = ROOT) -> dict:
             root / "configs/toolkits",
         ),
     }
+
+
+def _grounded_summaries(trial: Path) -> list[dict]:
+    grounded_dir = trial / "grounded"
+    if not grounded_dir.is_dir():
+        return []
+    out = []
+    for p in sorted(grounded_dir.glob("*.json")):
+        data = _read_json(p)
+        if not isinstance(data, dict) or not data.get("solo"):
+            continue
+        solo = data["solo"]
+        comp = data.get("comparative") or {}
+        out.append(
+            {
+                "evaluator": f"{data.get('judge', p.stem)}+{data.get('prompt_digest', '?')}",
+                "overall_rating": solo.get("overall_rating"),
+                "trust_rating": solo.get("trust_rating"),
+                "major_issues": len(solo.get("major_issues") or []),
+                "verdict": comp.get("verdict") if comp else None,
+            }
+        )
+    return out
 
 
 def trial_dirs(paths: list[Path]) -> list[Path]:
