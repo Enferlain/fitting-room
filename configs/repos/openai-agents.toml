@@ -1,0 +1,8 @@
+# External upstream (external-task-track): OpenAI Agents SDK, C48.
+[benchmark]
+kind = "external"
+upstream = "https://github.com/openai/openai-agents-python"
+python = "3.12.14"
+requirements = "requirements/c45-c48.txt"
+python_paths = ["src"]
+packages = ["agents"]

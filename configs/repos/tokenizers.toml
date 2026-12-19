@@ -1,0 +1,17 @@
+# External upstream (external-task-track): Hugging Face Tokenizers, C04.
+[benchmark]
+kind = "external"
+upstream = "https://github.com/huggingface/tokenizers"
+python = "3.12.14"
+# The PyTorch 2.15.0+cpu and NumPy set of C35 (design D3).
+requirements = "requirements/c35.txt"
+# Nothing from the trial goes on sys.path: the verifier imports only the extension
+# the agent builds (build-local.sh copies it out of the trial).
+python_paths = []
+packages = ["tokenizers"]
+rust = "1.100.0"
+
+# Offline crates for the bindings build; the task's .cargo/config.toml names /toolchain/vendor.
+[benchmark.vendor]
+commit = "d9106448613a8b19cc6d1ad4212daed34bf2d95f"
+manifest = "bindings/python/Cargo.toml"

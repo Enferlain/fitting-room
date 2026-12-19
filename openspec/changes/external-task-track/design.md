@@ -95,7 +95,7 @@ C04's crates are vendored into the store with `cargo vendor --locked --offline`,
 ### D4. Verifier contract
 `tests/test.sh` keeps the existing pattern: it always writes `reward.txt`, and the verifier runs with no network. Claim-graded tasks also write `/logs/verifier/claims.json` with `{passed, total, threshold, failed: [...]}`. The reward is 1 only when `passed >= threshold`.
 
-Each task sets its threshold in `[verifier] claim_threshold`. The default is `total`, matching the audit, where C48's near-miss at 42/49 counts as rejected.
+Each task can set its threshold as `[verifier.env] CLAIM_THRESHOLD` (Harbor passes `[verifier.env]` to the verifier, and an extra `[verifier]` key would be outside its schema). The default is `total`, matching the audit, where C48's near-miss at 42/49 counts as rejected.
 
 C13 writes `behavior` and `review` sub-scores to `scores.json`. Its reward requires both.
 

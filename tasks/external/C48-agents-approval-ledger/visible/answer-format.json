@@ -1,0 +1,9 @@
+{
+  "ledger": [],
+  "interpretation": {
+    "outcome_can_be_a_denial_without_dispatch": "<boolean>",
+    "same_plain_context_inherits_one_call_approval": "<boolean>",
+    "approval_belongs_to": "<run_state_and_call, plain_application_context, or tool_name_alone>",
+    "decision_snapshot_from": "<trusted_application_storage or arbitrary_client_payload>"
+  }
+}

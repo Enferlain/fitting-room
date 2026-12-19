@@ -1,0 +1,3 @@
+# Upstream paths at the pinned commit (from the batch-01 staging record).
+LICENSE
+src/agents

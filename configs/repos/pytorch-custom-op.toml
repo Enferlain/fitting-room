@@ -1,0 +1,8 @@
+# External task (external-task-track): author-written rowselect package over pinned
+# PyTorch 2.15.0+cpu (git d0f2af8b), C35. The snapshot is visible/ only.
+[benchmark]
+kind = "external"
+python = "3.12.14"
+requirements = "requirements/c35.txt"
+python_paths = ["."]
+packages = ["rowselect"]

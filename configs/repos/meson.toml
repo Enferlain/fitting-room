@@ -1,0 +1,8 @@
+# External upstream (external-task-track): Meson, C13.
+[benchmark]
+kind = "external"
+upstream = "https://github.com/mesonbuild/meson"
+python = "3.12.14"
+requirements = "requirements/c13.txt"
+python_paths = ["."]
+packages = ["mesonbuild"]

@@ -1,0 +1,11 @@
+{
+  "resume": {},
+  "replay": {},
+  "interpretation": {
+    "resume_reuses_a_pending_write": "<boolean>",
+    "replay_reuses_a_pending_write": "<boolean>",
+    "same_result_implies_same_executed_work": "<boolean>",
+    "checkpointing_guarantees_exactly_once_external_effects": "<boolean>",
+    "effect_deduplication_key": "<one of stable_business_operation_id, checkpoint_id_alone, thread_id_alone, output_text>"
+  }
+}

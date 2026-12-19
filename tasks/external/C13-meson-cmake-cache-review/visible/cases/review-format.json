@@ -1,0 +1,6 @@
+{
+  "1": {"disposition": "<confirmed or rejected>", "observed_markers": ["<first returned marker>", "<second returned marker>"]},
+  "2": {"disposition": "<confirmed or rejected>", "compiler_state_recorded_twice": "<boolean>", "marker_exists_after_second_call": "<boolean>"},
+  "3": {"disposition": "<confirmed or rejected>", "observed_modes": ["<first returned mode>", "<second returned mode>"]},
+  "4": {"disposition": "<confirmed or rejected>", "populated_before_exception": "<boolean>", "entries_after_exception": "<integer>"}
+}

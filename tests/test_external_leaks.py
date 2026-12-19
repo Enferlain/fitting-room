@@ -59,3 +59,16 @@ def test_planted_expected_answer_is_flagged_by_name_and_content(task):
         "TASK.md": ["frobnicated_superstep_7"],
         "notes/expected.json": ["123457", "frobnicated_superstep_7"],
     }
+
+
+def test_allowed_strings_are_not_reported(task):
+    (task / "visible/answer-format.json").write_text(
+        '{"key": "<one of frobnicated_superstep_7, other>"}'
+    )
+    text = (task / "task.toml").read_text()
+    (task / "task.toml").write_text(
+        text.replace("[environment]", 'leak_allow = ["frobnicated_superstep_7"]\n[environment]')
+    )
+    materialize(task, write_digests=True)
+    report = probe(task)
+    assert report.clean and report.strings == ["123457"]

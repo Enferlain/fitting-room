@@ -42,7 +42,9 @@ def answer_files(task_dir: Path) -> list[Path]:
     for part in ("tests", "solution"):
         root = task_dir / part
         if root.is_dir():
-            files += [p for p in sorted(root.rglob("*")) if p.is_file() and ANSWER_NAMES.search(p.name)]
+            files += [
+                p for p in sorted(root.rglob("*")) if p.is_file() and ANSWER_NAMES.search(p.name)
+            ]
     return files
 
 
@@ -55,7 +57,11 @@ def _json_strings(value, out: set[str]) -> None:
             _json_strings(v, out)
     elif isinstance(value, str) and len(value.strip()) >= MIN_LENGTH:
         out.add(value.strip())
-    elif isinstance(value, (int, float)) and not isinstance(value, bool) and len(repr(value)) >= MIN_LENGTH:
+    elif (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and len(repr(value)) >= MIN_LENGTH
+    ):
         out.add(repr(value))
 
 
@@ -72,8 +78,18 @@ def candidate_strings(files: list[Path]) -> set[str]:
 
 def _upstream_text(task_dir: Path) -> bytes:
     meta = tomllib.loads((task_dir / "task.toml").read_text())["metadata"]
+    if meta.get("upstream") is None:
+        return b""
     clone = upstream_clone(meta["repo"], meta["upstream"])
-    archive = _git(clone, "archive", "--format=tar", meta["commit"], "--", *read_manifest(task_dir), binary=True)
+    archive = _git(
+        clone,
+        "archive",
+        "--format=tar",
+        meta["commit"],
+        "--",
+        *read_manifest(task_dir),
+        binary=True,
+    )
     chunks = []
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         for member in tar.getmembers():
@@ -85,9 +101,15 @@ def _upstream_text(task_dir: Path) -> bytes:
 
 
 def probe(task_dir: Path) -> LeakReport:
+    """``[metadata] leak_allow`` lists strings the agent is meant to see, such as the
+    options of a multiple-choice field in the visible answer template."""
     files = answer_files(task_dir)
     public = _upstream_text(task_dir)
-    strings = sorted(s for s in candidate_strings(files) if s.encode() not in public)
+    meta = tomllib.loads((task_dir / "task.toml").read_text())["metadata"]
+    allowed = set(meta.get("leak_allow", []))
+    strings = sorted(
+        s for s in candidate_strings(files) if s.encode() not in public and s not in allowed
+    )
     snapshot = task_dir / "environment/repo"
     report = LeakReport(strings)
     names = {p.name.lower() for p in files}

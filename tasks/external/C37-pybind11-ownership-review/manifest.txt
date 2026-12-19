@@ -1,0 +1,4 @@
+# Upstream paths at the pinned commit (from the batch-01 staging record).
+LICENSE
+include/pybind11
+tests/mod_per_interpreter_gil.cpp

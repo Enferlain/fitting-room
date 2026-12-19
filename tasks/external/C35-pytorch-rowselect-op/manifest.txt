@@ -1,0 +1,2 @@
+# No upstream paths: the snapshot is the author-written rowselect package (visible/)
+# over pinned PyTorch 2.15.0+cpu (configs/repos/pytorch-custom-op.toml).

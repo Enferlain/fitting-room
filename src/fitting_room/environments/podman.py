@@ -185,6 +185,23 @@ def trial_service(
             UV_PYTHON=str(python),
         )
         prepend_path(venv / "bin")
+    for name, tree in (benchmark.get("toolchains") or {}).items():
+        # Pinned extra interpreters of an external environment (bench_env.ExternalInputs).
+        bind(Path(tree), f"/toolchain/{component(name)}")
+    if benchmark.get("kind") == "external" and benchmark.get("rustup"):
+        # Read-only toolchain used directly (no rustup proxies), a private writable
+        # Cargo home, offline, and the vendored crates the task's .cargo/config.toml names.
+        bind(Path(benchmark["rustup"]), RUSTUP_HOME)
+        toolchain = f"{RUSTUP_HOME}/toolchains/{benchmark['rust']}-x86_64-unknown-linux-gnu"
+        prepend_path(Path(toolchain) / "bin")
+        variables.update(
+            RUSTUP_HOME=RUSTUP_HOME,
+            RUSTUP_TOOLCHAIN=benchmark["rust"],
+            CARGO_HOME="/tmp/fr-cargo-home",
+            CARGO_NET_OFFLINE="true",
+        )
+        if benchmark.get("vendor"):
+            bind(Path(benchmark["vendor"]), "/toolchain/vendor")
     if native := benchmark.get("native"):
         variables.update(
             CARGO_HOME=CARGO_HOME,

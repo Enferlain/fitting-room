@@ -1,0 +1,8 @@
+# External upstream (external-task-track): tinygrad, C02.
+[benchmark]
+kind = "external"
+upstream = "https://github.com/tinygrad/tinygrad"
+python = "3.12.14"
+requirements = "requirements/c02.txt"
+python_paths = ["."]
+packages = ["tinygrad"]

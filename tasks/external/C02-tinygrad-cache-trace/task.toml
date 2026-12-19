@@ -1,0 +1,54 @@
+schema_version = "1.4"
+
+[task]
+name = "fr/external-c02-tinygrad-cache-trace"
+version = "1.0.0"
+description = "Schedule/program/JIT reuse across CPU pipeline"
+
+[metadata]
+source = "upstream"
+repo = "tinygrad"
+upstream = "https://github.com/tinygrad/tinygrad"
+commit = "1f8b729503a459ce5798045f5e323b81ff068068"
+track = "investigative"
+category = "investigation"
+work_type = "investigation"
+mode = "public"
+visibility = "public"
+difficulty = "discovery"
+grading = "answer"
+# Phase names the fixture defines; the answer reports them back.
+leak_allow = ["drop_programs", "drop_schedule", "jit_capture", "jit_replay", "jit_warmup"]
+
+[metadata.coverage]
+id = "C02"
+track = "external"
+repo = "tinygrad"
+title = "Schedule/program/JIT reuse across CPU pipeline"
+pattern = "investigation"
+domains = ["ml-compiler"]
+languages = ["python"]
+env = "cpu"
+setup = 2
+grading = "checkable_answer"
+demands = ["trace-cross-boundary", "measure-not-read", "unfamiliar-codebase"]
+familiarity = "unfamiliar"
+evidence = "validated"
+status = "active"
+
+[verifier]
+timeout_sec = 300.0
+environment_mode = "shared"
+
+[agent]
+timeout_sec = 14400.0  # hang guard only; agent time is recorded, not graded
+network_mode = "allowlist"
+allowed_hosts = []
+
+[environment]
+docker_image = "localhost/fr-base/cpu:1"
+network_mode = "public"
+build_timeout_sec = 600.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 8192

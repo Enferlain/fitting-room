@@ -53,3 +53,31 @@ A ported task lives in `tasks/external/<id>-<slug>/`. Git tracks its shell:
 | `fr task materialize --write-digests <task>` | Records `digests.sha256` from the snapshot instead. Use it once, after checking the files against the batch-01 `staging.json` digests. |
 | `fr task hydrate <task>` | Copies `tests/` and `solution/` from `work/domain-tasks/private/<id>/` (`FR_PRIVATE_DIR` overrides). |
 | `fr task leak-probe <task>` | Collects strings from the private answer files (expected, oracle, near-miss, alternative) that the public upstream source lacks. It then searches the snapshot, including `visible/`, for them and for files named like those answer files. `--strings-out` writes the strings for the skill's `leak-probe.sh`, which also checks git history. |
+
+## Environments
+
+Each external repo has `configs/repos/<repo>.toml` with `kind = "external"`. That
+is a uv venv installed from a hash-pinned `requirements` file under
+`configs/repos/requirements/`, with `--no-deps`. Keys:
+
+| Key | Meaning |
+|---|---|
+| `python` | Pinned CPython patch version (batch 01 used 3.12.14) |
+| `python_paths` | Directories under the trial's `/work/<repo>` put on `sys.path` through a `.pth` file. The code under test is never installed. |
+| `packages` | Import names under test. `fr env ensure` refuses a store env in which one resolves outside the trial, namespace packages included. |
+| `[benchmark.toolchains]` | Extra pinned CPython builds, mounted read-only at `/toolchain/<name>` (C37 compiles against `gil` 3.14.10 and `free` 3.14.10t) |
+| `rust`, `[benchmark.vendor]` | A Rust toolchain on `PATH`, and the crates of `manifest` at `commit`, vendored with `cargo vendor --locked` and mounted at `/toolchain/vendor`. Cargo runs offline with a private `CARGO_HOME`. (C04) |
+
+A task without `upstream` and `commit`, and with no manifest paths, is built from
+`visible/` alone. C35 is one: author-written code over a pinned library.
+
+Claim-graded tasks copy `src/fitting_room/tasks/claims.py` into their private
+`tests/`. It writes `claims.json` (`passed`, `total`, `threshold`, `failed`),
+`reward.json` and `reward.txt`. The threshold defaults to every claim. A task can
+lower it with `[verifier.env] CLAIM_THRESHOLD`. Missing, malformed or symlinked
+answers score 0.
+
+`[metadata] leak_allow` lists strings that `fr task leak-probe` should not report
+because the agent is meant to see them. Examples are the options of a
+multiple-choice field in the answer template, or inputs the fixture defines that
+the answer reports back.

@@ -253,7 +253,9 @@ class ExternalInputs:
 
     The package under test is never installed: a ``.pth`` file puts ``python_paths``
     under the trial's ``/work/<repo>`` on ``sys.path``, so imports resolve to the
-    agent's working copy.
+    agent's working copy. ``toolchains`` names extra pinned CPython builds that
+    trials see read-only at ``/toolchain/<name>`` (for example a GIL and a
+    free-threaded build to compile an extension against).
     """
 
     repo: str
@@ -261,10 +263,18 @@ class ExternalInputs:
     requirements: str
     python_paths: tuple[str, ...]
     packages: tuple[str, ...]
+    toolchains: tuple[tuple[str, str], ...] = ()
+    rust: str | None = None
+    upstream: str | None = None
+    vendor: tuple[str, str] | None = None  # (commit, manifest) for `cargo vendor --locked`
 
     @property
     def key(self) -> str:
         payload = [RECIPE, "external", self.python, self.requirements, self.python_paths]
+        if self.toolchains:
+            payload.append(self.toolchains)
+        if self.rust:
+            payload.append([self.rust, self.upstream, self.vendor])
         return hashlib.sha256(json.dumps(payload).encode()).hexdigest()[:20]
 
 
@@ -290,7 +300,103 @@ def external_inputs(env: str, configs: Path = REPO_CONFIGS) -> ExternalInputs:
     packages = config.get("packages", [])
     if not packages or not all(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", p) for p in packages):
         raise StoreError(f"{repo}: [benchmark] packages must list the import names under test")
-    return ExternalInputs(repo, python, requirements, tuple(paths), tuple(packages))
+    toolchains = config.get("toolchains", {})
+    for name, version in toolchains.items():
+        if not re.fullmatch(r"[a-z][a-z0-9-]*", name) or not re.fullmatch(
+            r"3\.\d+\.\d+t?", str(version)
+        ):
+            raise StoreError(f"{repo}: toolchains entry {name!r} must pin a CPython patch version")
+    rust, vendor = config.get("rust"), config.get("vendor")
+    if rust is not None and not re.fullmatch(r"\d+\.\d+\.\d+", str(rust)):
+        raise StoreError(f"{repo}: [benchmark] rust must pin a toolchain version")
+    vendored = None
+    if vendor is not None:
+        commit, manifest = vendor.get("commit"), vendor.get("manifest")
+        if (
+            rust is None
+            or not config.get("upstream")
+            or not isinstance(commit, str)
+            or not re.fullmatch(r"[0-9a-f]{40}", commit)
+            or not isinstance(manifest, str)
+            or Path(manifest).is_absolute()
+            or ".." in Path(manifest).parts
+        ):
+            raise StoreError(
+                f"{repo}: [benchmark.vendor] needs rust, upstream, a full commit and a manifest"
+            )
+        vendored = (commit, manifest)
+    return ExternalInputs(
+        repo,
+        python,
+        requirements,
+        tuple(paths),
+        tuple(packages),
+        tuple(sorted(toolchains.items())),
+        rust,
+        config.get("upstream"),
+        vendored,
+    )
+
+
+def _provision_rust(inputs: ExternalInputs, directory: Path) -> None:
+    """Install the Rust toolchain into ``directory/rustup`` and, if configured, vendor
+    the crates of ``manifest`` at the upstream commit into ``directory/vendor``.
+
+    Runs in the base image, like the native seeds. Trials mount both read-only.
+    """
+    from fitting_room.podman_host import (
+        BASE_IMAGE,
+        SYSTEM_PATH,
+        clean_podman_path,
+        local_podman_env,
+    )
+    from fitting_room.tasks.upstream import upstream_clone
+
+    for name in ("rustup", "cargo", "vendor"):
+        (directory / name).mkdir()
+    script = (
+        'curl --proto "=https" --tlsv1.2 -fsSL --retry 3 --retry-all-errors '
+        "--connect-timeout 20 --max-time 120 https://sh.rustup.rs -o /tmp/rustup.sh\n"
+        "sh /tmp/rustup.sh -y --no-modify-path --profile minimal"
+        f" --default-toolchain {inputs.rust}\n"
+    )
+    mounts = [f"{directory / 'rustup'}:/opt/fr-rustup", f"{directory / 'cargo'}:/opt/fr-cargo"]
+    with tempfile.TemporaryDirectory(dir=directory.parent) as tmp:
+        if inputs.vendor is not None:
+            commit, manifest = inputs.vendor
+            clone = upstream_clone(inputs.repo, str(inputs.upstream))
+            archive = subprocess.run(
+                ["git", "-C", str(clone), "archive", "--format=tar", commit],
+                capture_output=True,
+                check=True,
+            ).stdout
+            import io
+            import tarfile
+
+            with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+                tar.extractall(tmp, filter="data")
+            mounts += [f"{tmp}:/src:ro", f"{directory / 'vendor'}:/vendor"]
+            script += (
+                f"cd /src && cargo vendor --locked --manifest-path {shlex.quote(manifest)}"
+                " --versioned-dirs /vendor > /dev/null\n"
+            )
+        command = ["podman", "run", "--rm", "--pull=never", "--userns=keep-id",
+                   "--user", f"{os.getuid()}:{os.getgid()}"]  # fmt: skip
+        for mount in mounts:
+            command += ["--volume", mount]
+        for key, value in {
+            "PATH": f"/opt/fr-cargo/bin:{SYSTEM_PATH}",
+            "CARGO_HOME": "/opt/fr-cargo",
+            "RUSTUP_HOME": "/opt/fr-rustup",
+            "RUSTUP_TOOLCHAIN": str(inputs.rust),
+        }.items():
+            command += ["--env", f"{key}={value}"]
+        command += [BASE_IMAGE, "sh", "-ec", script]
+        if subprocess.call(command, env={**local_podman_env(), "PATH": clean_podman_path()}):
+            raise StoreError(
+                f"Could not install Rust {inputs.rust} or vendor crates for {inputs.repo}"
+            )
+    shutil.rmtree(directory / "cargo")  # downloads and registry cache; vendor/ is what trials use
 
 
 def _requirement_lines(text: str) -> list[str]:
@@ -326,13 +432,21 @@ def check_packages(
         "out = {}\n"
         "for name in sys.argv[1:]:\n"
         "    spec = importlib.util.find_spec(name)\n"
-        "    out[name] = spec.origin if spec else None\n"
+        "    places = []\n"
+        "    if spec is not None:\n"
+        "        places += [spec.origin] if spec.origin not in (None, 'namespace') else []\n"
+        "        places += list(spec.submodule_search_locations or [])\n"
+        "    out[name] = places\n"
         "print(json.dumps(out))\n"
     )
     found = json.loads(_command([str(venv / "bin/python"), "-c", script, *packages], env))
-    for name, origin in found.items():
-        if origin is not None and not str(origin).startswith(worktree.rstrip("/") + "/"):
-            raise StoreError(f"package under test {name!r} is installed in the store env: {origin}")
+    root = worktree.rstrip("/") + "/"
+    for name, places in found.items():
+        outside = [p for p in places if not str(p).startswith(root)]
+        if outside:
+            raise StoreError(
+                f"package under test {name!r} is installed in the store env: {outside[0]}"
+            )
 
 
 def ensure_external(inputs: ExternalInputs, store: Path, *, offline: bool = False) -> dict:
@@ -361,6 +475,10 @@ def ensure_external(inputs: ExternalInputs, store: Path, *, offline: bool = Fals
         for key in ("VIRTUAL_ENV", "PYTHONPATH", "PYTHONHOME", "CONDA_PREFIX"):
             env.pop(key, None)
         python = managed_python(inputs.python, store, offline=offline)
+        toolchains = {
+            name: str(managed_python(version, store, offline=offline).parent.parent)
+            for name, version in inputs.toolchains
+        }
         worktree = f"/work/{inputs.repo}"
         with building_entry(directory):
             _command(["uv", "venv", "--quiet", "--python", str(python), str(venv)], env)
@@ -376,6 +494,8 @@ def ensure_external(inputs: ExternalInputs, store: Path, *, offline: bool = Fals
                 )  # fmt: skip
             check_packages(venv, inputs.packages, worktree, env)
             expose_paths(venv, worktree, inputs.python_paths, env)
+            if inputs.rust:
+                _provision_rust(inputs, directory)
             data = {
                 "repo": inputs.repo,
                 "key": inputs.key,
@@ -387,6 +507,10 @@ def ensure_external(inputs: ExternalInputs, store: Path, *, offline: bool = Fals
                 "requirements_sha256": hashlib.sha256(inputs.requirements.encode()).hexdigest(),
                 "python_paths": list(inputs.python_paths),
                 "packages": list(inputs.packages),
+                "toolchains": toolchains,
+                "rust": inputs.rust,
+                "rustup": str(directory / "rustup") if inputs.rust else None,
+                "vendor": str(directory / "vendor") if inputs.vendor else None,
             }
             (directory / "requirements.txt").write_text(inputs.requirements)
             pending = record.with_suffix(".tmp")

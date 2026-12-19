@@ -1,0 +1,29 @@
+{
+  "proposal": {
+    "no_gil_declaration_makes_cache_thread_safe": "<boolean>",
+    "split_lock_can_construct_twice": "<boolean>",
+    "single_published_value_satisfies_at_most_once_construction": "<boolean>",
+    "process_global_python_objects_safe_across_interpreters": "<boolean>",
+    "process_exit_is_safe_owner_teardown": "<boolean>",
+    "holding_native_mutex_across_callback_can_deadlock": "<boolean>"
+  },
+  "repair": {
+    "scope": "<interpreter, thread, or process>",
+    "same_key_contention": "<per_key_in_flight, publish_first_only, or one_global_callback_lock>",
+    "callback_under_native_lock": "<boolean>",
+    "release_refs_before_owner_teardown": "<boolean>",
+    "failed_build_leaves_key_retryable": "<boolean>"
+  },
+  "test_plan": {
+    "runtimes": ["cpython-3.14.10", "cpython-3.14.10t"],
+    "check_gil_before_after_import": "<boolean>",
+    "synchronize_same_key_calls": "<barrier, sleep, or sequential>",
+    "assert_callback_count": "<integer for two simultaneously released calls, same key>",
+    "assert_shared_python_identity_within_owner": "<boolean>",
+    "assert_distinct_callbacks_across_owners": "<boolean>",
+    "destroy_and_recreate_one_while_other_works": "<boolean>",
+    "exercise_reentrant_callback_using_distinct_key": "<boolean>",
+    "exercise_callback_failure_and_retry": "<boolean>",
+    "run_unsafe_cross_interpreter_case": "<boolean>"
+  }
+}

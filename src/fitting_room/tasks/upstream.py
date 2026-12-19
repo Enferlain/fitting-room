@@ -73,7 +73,7 @@ def _resolve(clone: Path, repo: str, commit: str) -> str:
     return commit
 
 
-def read_manifest(task_dir: Path) -> list[str]:
+def read_manifest(task_dir: Path, *, allow_empty: bool = False) -> list[str]:
     path = task_dir / MANIFEST
     if not path.is_file():
         raise MaterializeError(f"{task_dir} needs {MANIFEST} (upstream paths, one per line)")
@@ -86,7 +86,7 @@ def read_manifest(task_dir: Path) -> list[str]:
         if p.is_absolute() or ".." in p.parts or str(p) in ("", "."):
             raise MaterializeError(f"{MANIFEST}: unsafe path {line!r}")
         paths.append(str(p))
-    if not paths:
+    if not paths and not allow_empty:
         raise MaterializeError(f"{MANIFEST} lists no paths")
     return paths
 
@@ -126,7 +126,7 @@ def _overlay(visible: Path, snapshot: Path) -> int:
         if dest.is_symlink() or dest.is_dir():
             raise MaterializeError(f"{VISIBLE}/{rel.as_posix()} replaces a non-file upstream path")
         dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src, dest)
+        shutil.copy(src, dest)  # keeps the executable bit (probe scripts)
         count += 1
     return count
 
@@ -137,25 +137,46 @@ def _check_digests(expected: dict[str, str], actual: dict[str, str]) -> None:
     extra = sorted(actual.keys() - expected.keys())
     if changed or missing or extra:
         parts = []
-        for label, names in (("digest differs", changed), ("missing", missing), ("unexpected", extra)):
+        for label, names in (
+            ("digest differs", changed),
+            ("missing", missing),
+            ("unexpected", extra),
+        ):
             if names:
-                shown = ", ".join(names[:10]) + (f" (+{len(names) - 10} more)" if len(names) > 10 else "")
+                shown = ", ".join(names[:10]) + (
+                    f" (+{len(names) - 10} more)" if len(names) > 10 else ""
+                )
                 parts.append(f"{label}: {shown}")
         raise MaterializeError(f"snapshot does not match {DIGESTS}; " + "; ".join(parts))
 
 
-def materialize_upstream(task_dir: Path, meta: dict, *, write_digests: bool = False) -> Materialized:
+def materialize_upstream(
+    task_dir: Path, meta: dict, *, write_digests: bool = False
+) -> Materialized:
     repo, url, commit = meta.get("repo"), meta.get("upstream"), meta.get("commit")
-    if not repo or not url or not isinstance(commit, str) or not COMMIT.fullmatch(commit):
+    # A task built only from visible/ (author-written code over pinned libraries) names
+    # no upstream, no commit and no manifest paths.
+    visible_only = url is None and commit is None
+    if not repo or (
+        not visible_only
+        and (not url or not isinstance(commit, str) or not COMMIT.fullmatch(commit))
+    ):
         raise MaterializeError(
             f"{task_dir}/task.toml needs [metadata] repo, upstream and a full 40-hex commit"
         )
-    paths = read_manifest(task_dir)
+    paths = read_manifest(task_dir, allow_empty=visible_only)
+    if visible_only and paths:
+        raise MaterializeError(f"{MANIFEST} lists upstream paths but no upstream is named")
     if not write_digests and not (task_dir / DIGESTS).is_file():
         raise MaterializeError(f"{task_dir} has no {DIGESTS}; record it with --write-digests")
-    clone = upstream_clone(repo, url)
-    _resolve(clone, repo, commit)
-    archive = _git(clone, "archive", "--format=tar", commit, "--", *paths, binary=True)
+    if visible_only:
+        buffer = io.BytesIO()
+        tarfile.open(fileobj=buffer, mode="w").close()
+        archive = buffer.getvalue()
+    else:
+        clone = upstream_clone(repo, url)
+        _resolve(clone, repo, commit)
+        archive = _git(clone, "archive", "--format=tar", commit, "--", *paths, binary=True)
     env = task_dir / "environment"
     env.mkdir(parents=True, exist_ok=True)
     stripped: list[str] = []
@@ -185,7 +206,7 @@ def materialize_upstream(task_dir: Path, meta: dict, *, write_digests: bool = Fa
             _check_digests(read_digests(task_dir), actual)
         _initialize_snapshot(snapshot)
         record = {
-            "source": "upstream",
+            "source": "visible" if visible_only else "upstream",
             "repo": repo,
             "upstream": url,
             "commit": commit,
@@ -198,4 +219,4 @@ def materialize_upstream(task_dir: Path, meta: dict, *, write_digests: bool = Fa
         }
         (staging / RECORD).write_text(json.dumps(record, indent=1) + "\n")
         _publish_snapshot(env, staging)
-    return Materialized(repo, commit, len(actual), stripped, False, env / "repo")
+    return Materialized(repo, commit or "visible-only", len(actual), stripped, False, env / "repo")

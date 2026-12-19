@@ -98,3 +98,23 @@ def test_short_commit_and_internal_digest_flag_refused(tmp_path, upstream, monke
     task = _task(tmp_path, upstream, commit=upstream[1][:12])
     with pytest.raises(MaterializeError, match="full 40-hex commit"):
         materialize(task, write_digests=True)
+
+
+def test_visible_only_task_has_no_upstream(tmp_path, monkeypatch):
+    monkeypatch.setenv("FR_REPOS_DIR", str(tmp_path / "repos"))
+    task = tmp_path / "tasks/C98-visible"
+    (task / "visible/pkg").mkdir(parents=True)
+    (task / "visible/pkg/op.py").write_text("def op(): ...\n")
+    (task / "task.toml").write_text(
+        f'[metadata]\nsource = "upstream"\nrepo = "custom"\n[environment]\ndocker_image = "{BASE_IMAGE}"\n'
+    )
+    (task / "manifest.txt").write_text(
+        "# no upstream paths: author-written code over pinned libraries\n"
+    )
+    materialize(task, write_digests=True)
+    snapshot = task / "environment/repo"
+    assert sorted(snapshot_digests(snapshot)) == ["pkg/op.py"]
+    assert '"source": "visible"' in (task / "environment/.materialized.json").read_text()
+    (task / "manifest.txt").write_text("lib\n")
+    with pytest.raises(MaterializeError, match="no upstream is named"):
+        materialize(task)

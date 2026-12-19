@@ -4,6 +4,24 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Ported all seven batch-01 external tasks to Podman (external-task-track
+  sections 4.2-4.3, 5.1 and 6): C45 LangGraph replay, C48 Agents SDK approvals,
+  C02 tinygrad cache trace, C37 pybind11 ownership review, C35 PyTorch custom op,
+  C13 Meson CMake cache review and C04 Tokenizers DLPack.
+  - Every snapshot matches the batch-01 staging digests file for file.
+  - Every environment matches the batch's `environment.lock` packages, and the
+    vendored crates match the batch's vendoring log.
+  - Each task passed its no-op, five oracle runs and its alternative, and
+    rejected its near miss. C45, C48, C02 and C37 gave the same claim counts as
+    batch 01. C02 and C45/C48 reproduced their fixtures under Podman. C13's
+    pristine restore passed behavior with no review credit, and its historical
+    patch failed both. C04's offline cold build ran inside the trial (23 s).
+  - New support: a shared claim scorer (`fitting_room.tasks.claims`, threshold via
+    `[verifier.env] CLAIM_THRESHOLD`), visible-only tasks, `leak_allow`, pinned
+    interpreter `toolchains`, and Rust with `cargo vendor` for external
+    environments.
+  - CMake and Ninja now come from PyPI wheels, and torch is a pinned direct wheel
+    URL, because the PyTorch index publishes no hashes for its other packages.
 - Added `kind = "external"` benchmark environments (external-task-track 4.1).
   Each is a uv venv installed from hash-pinned requirements with `--no-deps`.
   `python_paths` under the trial's `/work/<repo>` go on `sys.path` through a

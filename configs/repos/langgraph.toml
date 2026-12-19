@@ -1,0 +1,9 @@
+# External upstream (external-task-track): LangGraph monorepo, C45.
+[benchmark]
+kind = "external"
+upstream = "https://github.com/langchain-ai/langgraph"
+python = "3.12.14"
+requirements = "requirements/c45-c48.txt"
+# The trial's /work/langgraph holds these package roots (see the task manifest).
+python_paths = ["libs/langgraph", "libs/checkpoint", "libs/prebuilt", "libs/sdk-py"]
+packages = ["langgraph", "langgraph_sdk"]

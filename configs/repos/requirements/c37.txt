@@ -1,0 +1,2 @@
+# The pybind11 external task (C37) needs no Python packages: it compiles the
+# trial's headers against the toolchain interpreters (see pybind11.toml).

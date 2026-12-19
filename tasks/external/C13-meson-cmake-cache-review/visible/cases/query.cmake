@@ -1,0 +1,1 @@
+message(STATUS "marker=$ENV{MESON_FIXTURE_MARKER} mode=${PROBE_MODE}")

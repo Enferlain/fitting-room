@@ -1,0 +1,2 @@
+Meson base fd664ae69810efbb4f36e19f148dd154f04511a6 plus the supplied staged refactor.
+CPython 3.12.14, CMake 4.4.5, Ninja 1.13.2, GCC 14.2.0, Linux x86_64. No GPU.

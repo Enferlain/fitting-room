@@ -1,0 +1,13 @@
+# External upstream (external-task-track): pybind11, C37.
+[benchmark]
+kind = "external"
+upstream = "https://github.com/pybind/pybind11"
+python = "3.14.10"
+requirements = "requirements/c37.txt"
+python_paths = ["."]
+packages = ["pybind11"]
+
+# probe.sh compiles an upstream test extension against both builds.
+[benchmark.toolchains]
+gil = "3.14.10"
+free = "3.14.10t"

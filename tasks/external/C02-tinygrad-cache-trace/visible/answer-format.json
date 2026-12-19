@@ -1,0 +1,13 @@
+{
+  "parallel": [],
+  "serial": [],
+  "interpretation": {
+    "schedule_reuse_evidence": "<name of serial phase demonstrating reuse of the schedule without compiled-program reuse>",
+    "program_reuse_evidence": "<name of serial phase demonstrating reuse of compiled programs without schedule reuse>",
+    "replay_executes_kernels": "<boolean>",
+    "replay_reuses_prior_output_values": "<boolean>",
+    "schedule_source": "<repository-relative path>",
+    "program_source": "<repository-relative path>",
+    "replay_source": "<repository-relative path>"
+  }
+}

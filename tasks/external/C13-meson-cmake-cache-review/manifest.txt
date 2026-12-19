@@ -1,0 +1,6 @@
+# Meson at the pinned commit; visible/ adds the staged CMake probe refactor
+# (mesonbuild/cmake/executor.py and toolchain.py) and the review cases.
+COPYING
+meson.py
+run_tests.py
+mesonbuild
