@@ -140,3 +140,31 @@ def test_report_marks_uncalibrated_judge_versions():
     assert "## Rubric verdicts: panel-v1+abc+def (provisional, not calibrated)" in render([score])
     assert "(calibrated)" in render([score], {"panel-v1+abc": True})
     assert "| r | 1 | 75% | 1 |" in render([score])
+
+
+def test_claude_cli_provider_passes_model_effort_and_reads_result(tmp_path):
+    fake = tmp_path / "claude"
+    log = tmp_path / "argv.json"
+    fake.write_text(
+        "#!/usr/bin/env python3\nimport json, sys\n"
+        f"json.dump(sys.argv[1:], open({str(log)!r}, 'w'))\n"
+        "sys.stdin.read()\n"
+        'print(json.dumps({"is_error": False, "result": "{\\"items\\": []}"}))\n'
+    )
+    fake.chmod(0o755)
+    judge = J.Judge("opus", "claude", "claude-cli", model="claude-opus-5-5", effort="medium",
+                    command=str(fake))  # fmt: skip
+    assert J.ask(judge, "prompt", "*") == '{"items": []}'
+    argv = json.loads(log.read_text())
+    assert argv[argv.index("--model") + 1] == "claude-opus-5-5"
+    assert argv[argv.index("--effort") + 1] == "medium"
+    assert argv[argv.index("--tools") + 1] == ""
+
+
+def test_claude_cli_provider_reports_errors(tmp_path):
+    fake = tmp_path / "claude"
+    fake.write_text('#!/bin/sh\necho \'{"is_error": true, "result": "not logged in"}\'\n')
+    fake.chmod(0o755)
+    judge = J.Judge("opus", "claude", "claude-cli", model="m", command=str(fake))
+    with pytest.raises(J.JudgeError, match="not logged in"):
+        J.ask(judge, "prompt", "*")

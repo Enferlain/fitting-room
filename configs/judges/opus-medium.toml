@@ -1,0 +1,12 @@
+# One Claude judge through the logged-in Claude Code CLI (no API key needed).
+# Swap provider to "anthropic" with api_key_env = "ANTHROPIC_API_KEY" to call the API directly.
+# The benchmarked agents are GLM and Qwen models, so a Claude judge is from another family.
+id = "opus-medium-v1"
+aggregate = "majority"
+
+[[judges]]
+name = "opus"
+family = "claude"
+provider = "claude-cli"
+model = "claude-opus-5-5"
+effort = "medium"

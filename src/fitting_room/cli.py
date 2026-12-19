@@ -320,6 +320,7 @@ def judge_calibrate(
     setup: str = typer.Argument(..., help="Judge setup: configs/judges/<setup>.toml or a path"),
     cases: Path = typer.Argument(..., help="Directory of known-answer cases (<case>/case.toml)"),
     threshold: float = typer.Option(0.8, help="Agreement needed to pass"),
+    jobs: int = typer.Option(4, help="Cases judged at a time"),
 ) -> None:
     """Check a judge setup against known answers; records work/judge-calibration/."""
     import json
@@ -328,7 +329,7 @@ def judge_calibrate(
 
     try:
         chosen = load_setup(setup)
-        record = calibrate(chosen, cases, threshold=threshold)
+        record = calibrate(chosen, cases, threshold=threshold, jobs=jobs)
     except JudgeError as err:
         typer.echo(f"error: {err}", err=True)
         raise typer.Exit(1) from None

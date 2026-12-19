@@ -78,10 +78,21 @@ passes. Human labelling then shrinks to spot checks of disagreements, instead of
 Who judges is configuration, not code. A judge setup is
 `configs/judges/<setup>.toml`; see [`example.toml`](../configs/judges/example.toml).
 It holds an `id`, an `aggregate` rule (`majority` or `unanimous`) and one or more
-`[[judges]]`. Each judge has a name, a `family`, a `provider` (`anthropic`, `openai`
-for any OpenAI-compatible endpoint including local llama-swap, or `static` for
-canned replies), a `base_url`, a `model` and an optional `api_key_env`. To change
-the judge, edit or add a setup. To build a panel, list several judges.
+`[[judges]]`. Each judge has a name, a `family`, a `provider`, a `model` and
+optional `effort`, `temperature`, `base_url` and `api_key_env`. Providers:
+
+- `anthropic`: the Messages API (`api_key_env`, usually `ANTHROPIC_API_KEY`).
+  `effort` is sent as `output_config.effort`. Leave `temperature` unset, because
+  current Claude models reject sampling parameters.
+- `claude-cli`: a logged-in Claude Code CLI (`claude -p`), run with no tools, no
+  settings and no saved session. It needs no API key. Opus 5.5 needs Claude Code
+  2.1.280 or newer; `command` names another executable.
+- `openai`: any OpenAI-compatible endpoint, including local llama-swap.
+- `static`: canned replies, for tests and dry runs.
+
+To change the judge, edit or add a setup. To build a panel, list several judges.
+`opus-medium` and `sonnet-medium` are single Claude judges at medium effort
+through `claude-cli`.
 
 | Command | What it does |
 |---|---|
@@ -106,6 +117,31 @@ Guards, whichever model judges:
 - **Input.** The submission is the verifier's saved files: the deliverable under
   `verifier/artifacts/` or beside it. The judge also sees the instruction, the
   rubric and the agent's tool calls. The agent's closing message is left out.
+
+Calibration on 2026-12-19 used the 24 reference cases from
+`results/judge-references/`, 176 items, all expected "yes":
+
+| Setup | Agreement | Wall time (6 at a time) |
+|---|---|---|
+| `opus-medium` (Claude Opus 5.5, medium) | 93.8% | about 1 min |
+| `sonnet-medium` (Claude Sonnet 5.5, medium) | 92.0% | about 1 min |
+
+Both judges miss the same items, so the misses point at the cases more than at the
+judges:
+
+- **roadmap-refresh** items 3, 4, 7 and 8: both judges find that the reference
+  leaves the old roadmap body in place, so the rubric may ask more than the
+  reference does.
+- **hermes-boundary** item 1 and **roadmap-refresh** item 9: these ask about state
+  or evidence the submission does not hold (the external plugin copy, a
+  trajectory). Oracle runs have no trajectory.
+
+Every expected answer is "yes", so these cases measure missed credit only. A judge
+that answers yes to everything would pass them. Cases with expected "no" are needed
+before a pass means much.
+
+Submission files are cut at 400,000 characters each. The limit was 60,000, which
+hid two thirds of the 185 KB hermes-boundary patch.
 
 `configs/judges/dry-run.toml` runs the whole path offline with canned replies.
 Known-answer cases also hold verdicts for originals (expected "no" on the corrected

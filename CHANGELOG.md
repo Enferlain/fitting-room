@@ -4,6 +4,15 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Calibrated Claude judges. A new `claude-cli` judge provider runs a logged-in
+  Claude Code CLI, so no API key is needed. The `anthropic` provider now sends
+  `effort` and leaves out `temperature`, which current models reject. Setups
+  `opus-medium` and `sonnet-medium` agree 93.8% and 92.0% with the 24 reference
+  cases (176 items) and take about a minute each, because `fr judge calibrate
+  --jobs` judges cases in parallel. Submission files are now cut at 400,000
+  characters instead of 60,000; the old limit hid most of the hermes-boundary
+  patch. The cases are all expected "yes", so cases expected "no" are still
+  missing (docs/judging.md).
 - Put all external-task research in `docs/external-tasks/`: the audit, and now the
   batch-01 authoring summary and per-task reports (`batch-01/`). Only grading
   material (oracles, expected answers, verifiers) and the original zips stay in

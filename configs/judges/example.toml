@@ -20,7 +20,7 @@ provider = "anthropic"
 base_url = "https://api.anthropic.com"
 model = "claude-sonnet-5-5"
 api_key_env = "ANTHROPIC_API_KEY"
-temperature = 0.0
+effort = "medium"
 
 # A local judge of another family through llama-swap (OpenAI-compatible).
 [[judges]]
