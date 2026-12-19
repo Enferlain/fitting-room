@@ -11,7 +11,7 @@ from harbor.models.trial.paths import TrialPaths
 
 from fitting_room.environments import podman
 from fitting_room.environments.cache import TrialCaches, cache_mounts
-from fitting_room.environments.podman import FrPodmanEnvironment, rebuild_stale, stale_paths
+from fitting_room.environments.podman import FrPodmanEnvironment, stale_paths, vendored_setup
 from fitting_room.podman_host import BASE_IMAGE, CARGO_HOME, CARGO_TARGET
 from fitting_room.store import StoreError
 
@@ -163,6 +163,7 @@ def test_native_build_matches_snapshot(tmp_path, monkeypatch, has_package, stale
         "commit": "0" * 40,
     }
     monkeypatch.setattr(podman, "stale_paths", lambda snapshot, repo, commit: stale)
+    monkeypatch.setattr(podman, "seed_time", lambda repo, commit: 1797369649)
     instance = FrPodmanEnvironment(
         env,
         "fixture",
@@ -185,15 +186,25 @@ def test_native_build_matches_snapshot(tmp_path, monkeypatch, has_package, stale
     volumes = json.loads((trial.trial_dir / "session.compose.json").read_text())["volumes"]
     assert set(volumes) == ({"cargo", "target", "bridge-target"} if has_package else {"cargo"})
     steps = command.split("; ")
-    touched = [i for i, step in enumerate(steps) if "xargs -0 -r touch" in step]
-    restored = [i for i, step in enumerate(steps) if "touch -c -r" in step]
-    if has_package and stale:
+    seeded = [i for i, step in enumerate(steps) if step.startswith("[ ! -d sources ]")]
+    touched = [
+        i for i, s in enumerate(steps) if s.startswith("printf") and s.endswith("touch -c --")
+    ]
+    restored = [i for i, step in enumerate(steps) if step.endswith("touch -c -d @1797369649 --")]
+    if has_package:
         copy = next(i for i, step in enumerate(steps) if step.startswith("cp -a"))
         build = steps.index("cubecl_torch/native/build.sh")
-        assert touched == [copy + 1] and build < restored[0]
-        assert "sources/cubecl/a.rs" not in command  # travels packed, never in clear
+        assert seeded == [copy + 1] and "@1797369649" in steps[copy + 1]
+        at = command.index
+        build_at = at("cubecl_torch/native/build.sh")
+        assert at(podman.STAGE0_TOUCH) < build_at < at(podman.STAGE0_RESTORE)
+        if stale:
+            assert touched == [copy + 2] and build < restored[0]
+            assert "sources/cubecl/a.rs" not in command  # travels packed, never in clear
+        else:
+            assert not touched and not restored
     else:
-        assert not touched and not restored
+        assert not seeded and not touched and not restored
     mounted = json.loads((trial.trial_dir / "session.compose.json").read_text())
     assert all("stale" not in json.dumps(v) for v in mounted["services"]["main"]["volumes"])
     asyncio.run(instance.stop(False))
@@ -230,18 +241,21 @@ def test_stale_paths_lists_only_differing_vendored_files(tmp_path, monkeypatch):
         stale_paths(snapshot, "fixture", "0" * 40)
 
 
-def test_rebuild_stale_touches_then_restores_snapshot_mtimes(tmp_path, monkeypatch):
-    snapshot, work = tmp_path / "snapshot", tmp_path / "work"
-    for root in (snapshot, work):
-        (root / "sources/a b").mkdir(parents=True)
-        for name in ("sources/a b/x.rs", "sources/keep.rs"):
-            (root / name).write_text("fn main() {}")
-            subprocess.run(["touch", "-d", "2026-12-10 20:51", str(root / name)], check=True)
-    monkeypatch.setattr(podman, "SNAPSHOT", str(snapshot))
-    touch, restore = rebuild_stale([b"sources/a b/x.rs"])
-    old = (work / "sources/keep.rs").stat().st_mtime
-    subprocess.run(["bash", "-c", "set -eu; " + touch], cwd=work, check=True)
-    assert (work / "sources/a b/x.rs").stat().st_mtime > old
-    assert (work / "sources/keep.rs").stat().st_mtime == old
-    subprocess.run(["bash", "-c", "set -eu; " + restore], cwd=work, check=True)
-    assert (work / "sources/a b/x.rs").stat().st_mtime == old
+def test_vendored_setup_seeds_mtimes_and_rebuilds_only_stale(tmp_path):
+    work = tmp_path / "work"
+    (work / "sources/a b").mkdir(parents=True)
+    for name in ("sources/a b/x.rs", "sources/keep.rs", "other.py"):
+        (work / name).write_text("fn main() {}")
+        subprocess.run(["touch", "-d", "2026-12-16 14:59", str(work / name)], check=True)
+    other = (work / "other.py").stat().st_mtime
+    when = 1797369649
+    before, after = vendored_setup([b"sources/a b/x.rs"], when)
+    for step in before:
+        subprocess.run(["bash", "-c", "set -eu; " + step], cwd=work, check=True)
+    assert (work / "sources/keep.rs").stat().st_mtime == when
+    assert (work / "sources/a b/x.rs").stat().st_mtime > when
+    assert (work / "other.py").stat().st_mtime == other
+    for step in after:
+        subprocess.run(["bash", "-c", "set -eu; " + step], cwd=work, check=True)
+    assert (work / "sources/a b/x.rs").stat().st_mtime == when
+    assert vendored_setup([], when)[1] == []

@@ -235,12 +235,25 @@ against a variant, with `RUSTUP_AUTO_INSTALL=0` and `RUSTUP_TOOLCHAIN` set so
 rustup cannot install into the seed.
 
 A seed keeps vendored path dependencies warm (pytortch's `sources/cubecl` and
-`sources/cubek`). Cargo judges those fresh by mtime, not content, and snapshot
-files are always older than the seed build. Trial setup therefore touches the
-snapshot's vendored files whose content differs from the seed commit, so Cargo
-rebuilds those crates. It then restores their mtimes, so the agent cannot see
-which files change later in history. That rebuild costs minutes per trial.
-Prefer a variant whose `sources/` tree matches the task's snapshot exactly. Compare
+`sources/cubek`). Cargo judges path dependencies by mtime, not content. A file
+older than the build counts as fresh. A package whose build script declares no
+inputs is fingerprinted by its newest file's mtime, compared for equality. Seed
+files carry the seed commit's time, and snapshot files their own commit's.
+pytortch trial setup therefore does three things:
+
+- It gives every vendored file the seed commit's time, so crates that match the
+  seed stay warm even when the snapshot is a different commit.
+- It touches vendored files whose content differs from the seed commit, so Cargo
+  rebuilds those crates. Afterwards it sets them to the seed time as well. The
+  list travels inside the setup command, and the tree ends uniform, so the agent
+  cannot see which files change later in history.
+- The bridge workspace keeps the seed commit's build of the native crate,
+  because warming cleans only each workspace's own members. Setup touches all of
+  that crate's files before `build.sh`, so Cargo rebuilds it in seconds, and then
+  restores their snapshot mtimes.
+
+Rebuilding differing vendored crates costs minutes per trial. Prefer a variant
+whose `sources/` tree matches the task's snapshot exactly. Compare
 `git rev-parse <commit>:sources` for the variant commit and the snapshot's `HEAD`.
 pytortch has `dec10`, `dec12`, `dec15`, `dec16fp8` and `dec17` variants for this.
 

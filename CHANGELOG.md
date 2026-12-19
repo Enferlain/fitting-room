@@ -4,6 +4,20 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Fixed two remaining pytortch trial-setup cache problems (fitting-room-kap.64):
+  - CubeCL rebuilt whenever a snapshot came from a different commit than its seed.
+    Cargo fingerprints a path package whose build script declares no inputs by
+    its newest file's mtime, compared for equality. Snapshot files carried their
+    own commit's time. Setup now gives vendored files the seed commit's time.
+    On a matching seed, P1's setup dropped from about 6 minutes to 98 s.
+  - The rebuild cascade had hidden a staleness. The bridge workspace kept the
+    seed commit's build of the native crate, because warming cleans only each
+    workspace's own members. Setup now touches that crate's files so Cargo
+    rebuilds it in about 10 s, then restores their snapshot mtimes. Deleting the
+    build fails on the rootless overlay.
+  - Re-confirmed: the I8 pair scores as before (reference full findings credit,
+    original none), I9's no-op fails and its reference passes, and setup takes
+    about 1 min with no core CubeCL rebuild.
 - Reached 50 personal tasks with ten review-anchored pytortch tasks built
   from the Antigravity sessions. They measure the work, not review-following:
   - Implementation tasks: dtype facts, FP8 storage, strided outputs, float64

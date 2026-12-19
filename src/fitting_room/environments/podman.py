@@ -37,6 +37,24 @@ IMPORT_PATH = "fitting_room.environments.podman:FrPodmanEnvironment"
 SNAPSHOT = "/opt/fr-snapshot"
 #: Vendored path dependencies in pytortch snapshots (outside the Cargo workspaces).
 VENDORED = b"sources/"
+#: The bridge workspace uses the native crate as a path dependency, so the seed keeps
+#: the seed commit's build of it in bridge/target (warming cleans only each workspace's
+#: own members). Its sources are workspace code that differs between snapshots, and
+#: their commit-time mtimes look older than that build. Touch all of the crate's
+#: files (uniformly, so nothing is revealed) so Cargo rebuilds it in seconds, and
+#: give them back their snapshot mtimes afterwards. Removing the build instead fails
+#: on the rootless overlay.
+#: Listed from the read-only snapshot, so build outputs written next to the crate
+#: (the launcher library) are neither touched nor expected to have a snapshot mtime.
+_STAGE0_FILES = (
+    f"(cd {SNAPSHOT} && find cubecl_torch/native -path cubecl_torch/native/bridge -prune"
+    " -o -type f -print0)"
+)
+STAGE0_TOUCH = f"{_STAGE0_FILES} | xargs -0 -r touch -c --"
+STAGE0_RESTORE = (
+    f"{_STAGE0_FILES} | while IFS= read -r -d '' fr_path; do"
+    f' touch -c -r "{SNAPSHOT}/$fr_path" -- "$fr_path"; done'
+)
 
 
 def _blobs(repo: Path, rev: str) -> dict[bytes, bytes]:
@@ -56,10 +74,8 @@ def stale_paths(snapshot: Path, repo: str, seed_commit: str) -> list[bytes]:
     """Vendored snapshot files whose content differs from the seed's commit, or that it lacks.
 
     Seeds keep vendored path dependencies (sources/cubecl, sources/cubek) built.
-    Cargo judges a path dependency fresh by mtime, and snapshot files carry
-    commit-time mtimes older than any seed build, so Cargo would reuse the seed's
-    build of a crate whose source differs. Touching these files makes it rebuild
-    exactly those crates.
+    Cargo judges a path dependency fresh by mtime, so it would reuse the seed's
+    build of a crate whose source differs unless these files are touched.
     """
     try:
         seed = _blobs(repo_path(repo), seed_commit)
@@ -71,21 +87,40 @@ def stale_paths(snapshot: Path, repo: str, seed_commit: str) -> list[bytes]:
     )
 
 
-def rebuild_stale(paths: list[bytes]) -> tuple[str, str]:
-    """Setup commands that touch `paths` before the native build and restore them after.
+def seed_time(repo: str, seed_commit: str) -> int:
+    """Commit time of the seed, which `git archive` gave every file it warmed from."""
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(repo_path(repo)), "log", "-1", "--format=%ct", seed_commit],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    except subprocess.CalledProcessError as error:
+        raise StoreError(f"Cannot read the time of seed commit {seed_commit}") from error
+    return int(out.strip())
 
-    The list travels inside the command, not in a mount, and the snapshot's mtimes
-    come back once Cargo has rebuilt: seeds can be newer than the snapshot, so the
-    set of differing files must not stay visible to the agent.
+
+def vendored_setup(paths: list[bytes], when: int) -> tuple[list[str], list[str]]:
+    """Setup commands around the native build: (before, after).
+
+    Cargo fingerprints a path package whose build script declares no inputs by the
+    mtime of its newest file, compared for equality. The seed's files carry the
+    seed commit's time, so every vendored file gets that time and matching crates
+    stay warm. Files that differ from the seed are touched to now so Cargo rebuilds
+    them, then set to the seed time too: the list travels inside the command, not a
+    mount, and the tree ends uniform, so the agent cannot see which files change
+    later in history (seeds can be newer than the snapshot). A later Cargo run
+    rebuilds those crates once more, since their newest-file time changed back.
     """
-    packed = base64.b64encode(gzip.compress(b"".join(p + b"\0" for p in paths), mtime=0))
-    listing = f"printf %s {packed.decode()} | base64 -d | gzip -dc"
-    touch = f"{listing} | xargs -0 -r touch -c --"
-    restore = (
-        f"{listing} | while IFS= read -r -d '' fr_path; do"
-        f' touch -c -r "{SNAPSHOT}/$fr_path" -- "$fr_path"; done'
-    )
-    return touch, restore
+    before = [f"[ ! -d sources ] || find sources -type f -exec touch -c -d @{when} -- {{}} +"]
+    after = []
+    if paths:
+        packed = base64.b64encode(gzip.compress(b"".join(p + b"\0" for p in paths), mtime=0))
+        listing = f"printf %s {packed.decode()} | base64 -d | gzip -dc"
+        before.append(f"{listing} | xargs -0 -r touch -c --")
+        after.append(f"{listing} | xargs -0 -r touch -c -d @{when} --")
+    return before, after
 
 
 class FrPodmanOptions(PodmanOptions):
@@ -324,16 +359,17 @@ class FrPodmanEnvironment(PodmanEnvironment):
             self._caches = TrialCaches(self._overlay.parent)
             setup[:0] = self._caches.configure(compose, Path(seed), mounts)
             if self._benchmark["kind"] == "pytortch" and "target" in mounts:
-                stale = stale_paths(
-                    self._snapshot_dir / "repo", self._repo, self._benchmark["commit"]
+                commit = self._benchmark["commit"]
+                before, after = vendored_setup(
+                    stale_paths(self._snapshot_dir / "repo", self._repo, commit),
+                    seed_time(self._repo, commit),
                 )
-                touch, restore = rebuild_stale(stale) if stale else (None, None)
-                if touch:
-                    copied = setup.index(f"cp -a --no-preserve=ownership {SNAPSHOT}/. .")
-                    setup.insert(copied + 1, touch)
+                copied = setup.index(f"cp -a --no-preserve=ownership {SNAPSHOT}/. .")
+                setup[copied + 1 : copied + 1] = before
+                setup.append(STAGE0_TOUCH)
                 setup.append("cubecl_torch/native/build.sh")
-                if restore:
-                    setup.append(restore)
+                setup.append(STAGE0_RESTORE)
+                setup.extend(after)
         self._overlay.write_text(json.dumps(compose, indent=2) + "\n")
         self._started_compose = True
         await super().start(force_build=False)
