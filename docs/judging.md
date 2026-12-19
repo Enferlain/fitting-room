@@ -87,12 +87,21 @@ optional `effort`, `temperature`, `base_url` and `api_key_env`. Providers:
 - `claude-cli`: a logged-in Claude Code CLI (`claude -p`), run with no tools, no
   settings and no saved session. It needs no API key. Opus 5.5 needs Claude Code
   2.1.280 or newer; `command` names another executable.
+- `agy-cli`: a logged-in Antigravity CLI (`agy`), run via `stream-json` on stdin
+  in an empty temp directory with `--sandbox` and `--disable-slash-commands`. It
+  needs no API key, supports both Gemini and Claude models from `agy models`, and
+  rejects replies if the agent attempts tool calls. `command` names another
+  executable. Unlike `claude-cli`, `agy` saves conversation records in its CLI
+  history, and silently truncates stdin prompts between 180k and 220k chars, so
+  `fr judge` refuses prompts above 195k chars on `agy-cli` (use `claude-cli` or
+  an API provider for larger submissions such as `selector-provenance`).
 - `openai`: any OpenAI-compatible endpoint, including local llama-swap.
 - `static`: canned replies, for tests and dry runs.
 
 To change the judge, edit or add a setup. To build a panel, list several judges.
 `opus-medium` and `sonnet-medium` are single Claude judges at medium effort
-through `claude-cli`.
+through `claude-cli`. `gemini-helium-medium` is a single Gemini Helium judge at
+medium effort through `agy-cli`.
 
 | Command | What it does |
 |---|---|
@@ -119,26 +128,35 @@ Guards, whichever model judges:
   rubric and the agent's tool calls. The agent's closing message is left out.
 
 Calibration on 2026-12-19 used the 24 reference cases from
-`results/judge-references/`, 176 items, all expected "yes":
+`results/judge-references/` (176 items, all expected "yes") plus 7 negative cases
+in `work/judge-cases-negative/` (51 items, all expected "no": 4 reviewed originals
+from `validation/pytortch-backend-experiments/*/calibration/original/` and 3
+cross-rubric mismatches):
 
-| Setup | Agreement | Wall time (6 at a time) |
-|---|---|---|
-| `opus-medium` (Claude Opus 5.5, medium) | 93.8% | about 1 min |
-| `sonnet-medium` (Claude Sonnet 5.5, medium) | 92.0% | about 1 min |
+| Setup | Reference (176 yes) | Negatives (51 no) | Real originals (27 no) | Cross-rubric (24 no) |
+|---|---|---|---|---|
+| `opus-medium` (Claude Opus 5.5, medium) | 93.8% (165/176) | 96.1% (49/51) | 92.6% (25/27) | 100% (24/24) |
+| `sonnet-medium` (Claude Sonnet 5.5, medium) | 92.0% (162/176) | 96.1% (49/51) | 92.6% (25/27) | 100% (24/24) |
+| `gemini-helium-medium` (Gemini Helium, medium, `agy-cli`) | 89.8% (158/176)* | 92.2% (47/51) | 85.2% (23/27) | 100% (24/24) |
 
-Both judges miss the same items, so the misses point at the cases more than at the
-judges:
+\*92.9% (158/170) excluding `selector-provenance`, whose 276 KB `design.md` was
+silently truncated by `agy-cli` before the size guard was added. Gemini also had
+6 unsupported-quote misses (vs 1 for Opus and 0 for Sonnet).
 
-- **roadmap-refresh** items 3, 4, 7 and 8: both judges find that the reference
-  leaves the old roadmap body in place, so the rubric may ask more than the
-  reference does.
+Both Claude judges miss the same reference items, so the misses point at the
+cases more than at the judges:
+
+- **roadmap-refresh** items 3, 4, 7 and 8: the reference leaves the old
+  `Architecture Overview` body in place beneath the new Kuroiro rework section,
+  so the rubric asks more than the reference actually delivers.
 - **hermes-boundary** item 1 and **roadmap-refresh** item 9: these ask about state
   or evidence the submission does not hold (the external plugin copy, a
   trajectory). Oracle runs have no trajectory.
-
-Every expected answer is "yes", so these cases measure missed credit only. A judge
-that answers yes to everything would pass them. Cases with expected "no" are needed
-before a pass means much.
+- On the reviewed originals, all three judges scored 100% on
+  `fp8-conversion-research` and `narrow-integer-timing`, and all three said
+  "yes" to `fp8-storage-plan` item 7 (legacy software-codec preservation). On
+  `float64-storage-plan`, Opus missed #4, Sonnet missed #1, and Gemini missed #1
+  and #4.
 
 Submission files are cut at 400,000 characters each. The limit was 60,000, which
 hid two thirds of the 185 KB hermes-boundary patch.

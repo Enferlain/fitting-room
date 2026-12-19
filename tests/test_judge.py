@@ -168,3 +168,57 @@ def test_claude_cli_provider_reports_errors(tmp_path):
     judge = J.Judge("opus", "claude", "claude-cli", model="m", command=str(fake))
     with pytest.raises(J.JudgeError, match="not logged in"):
         J.ask(judge, "prompt", "*")
+
+
+def test_agy_cli_provider_passes_stream_json_and_reads_result(tmp_path):
+    fake = tmp_path / "agy"
+    log = tmp_path / "call.json"
+    fake.write_text(
+        "#!/usr/bin/env python3\nimport json, os, sys\n"
+        f"json.dump({{'argv': sys.argv[1:], 'stdin': sys.stdin.read(), 'cwd': os.getcwd()}}, "
+        f"open({str(log)!r}, 'w'))\n"
+        'print(json.dumps({"event": "init", "init": {}}))\n'
+        'print(json.dumps({"event": "step_update", "step_update": {"step_type": "agent_response"}}))\n'
+        'print(json.dumps({"event": "result", "result": {"status": "SUCCESS", "num_turns": 1, '
+        '"response": "{\\"items\\": []}"}}))\n'
+    )
+    fake.chmod(0o755)
+    judge = J.Judge("gem", "gemini", "agy-cli", model="gemini-helium-medium", effort="medium",
+                    command=str(fake))  # fmt: skip
+    assert J.ask(judge, "grade this", "*") == '{"items": []}'
+    call = json.loads(log.read_text())
+    argv = call["argv"]
+    assert argv[argv.index("--model") + 1] == "gemini-helium-medium"
+    assert argv[argv.index("--effort") + 1] == "medium"
+    assert argv[argv.index("--input-format") + 1] == "stream-json"
+    assert argv[argv.index("--output-format") + 1] == "stream-json"
+    assert "--sandbox" in argv and "--disable-slash-commands" in argv
+    message = json.loads(call["stdin"])
+    assert message["event"] == "user" and "grade this" in message["message"]["content"]
+    assert "Do not call any tools" in message["message"]["content"]
+    assert Path(call["cwd"]).name.startswith("fr-judge-agy-")
+
+
+def test_agy_cli_provider_rejects_errors_and_tool_use(tmp_path):
+    failing = tmp_path / "agy-fail"
+    failing.write_text(
+        '#!/bin/sh\necho \'{"event":"result","result":{"status":"ERROR","error":"bad auth"}}\'\n'
+    )
+    failing.chmod(0o755)
+    judge = J.Judge("gem", "gemini", "agy-cli", model="m", command=str(failing))
+    with pytest.raises(J.JudgeError, match="bad auth"):
+        J.ask(judge, "prompt", "*")
+
+    tooled = tmp_path / "agy-tool"
+    tooled.write_text(
+        "#!/bin/sh\n"
+        'echo \'{"event":"step_update","step_update":{"step_type":"tool_call"}}\'\n'
+        'echo \'{"event":"result","result":{"status":"SUCCESS","num_turns":1,"response":"{}"}}\'\n'
+    )
+    tooled.chmod(0o755)
+    judge = J.Judge("gem", "gemini", "agy-cli", model="m", command=str(tooled))
+    with pytest.raises(J.JudgeError, match="unexpected tool use"):
+        J.ask(judge, "prompt", "*")
+
+    with pytest.raises(J.JudgeError, match="safe limit"):
+        J.ask(judge, "x" * J.AGY_MAX_PROMPT_CHARS, "*")

@@ -4,6 +4,18 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Added an `agy-cli` judge provider and `configs/judges/gemini-helium-medium.toml`
+  so `fr judge` can grade through a logged-in Antigravity CLI (`agy`) using
+  `stream-json` on stdin (no API key needed; supports both Gemini and Claude
+  models listed by `agy models`). Runs in an empty sandboxed temp directory with
+  `--disable-slash-commands`, rejects replies with unexpected tool use, and fails
+  loudly above 195k chars (probed `agy-cli` truncation cliff: 180k-220k chars).
+- Built 7 negative calibration cases (`work/judge-cases-negative/`: 4 reviewed
+  originals from `validation/pytortch-backend-experiments/*/calibration/original/`
+  plus 3 cross-rubric mismatches, 51 expected-`no` items) and calibrated all
+  three judges on both sets: `opus-medium` 93.8% yes / 96.1% no,
+  `sonnet-medium` 92.0% yes / 96.1% no, `gemini-helium-medium` 89.8% yes
+  (92.9% excluding truncated `selector-provenance`) / 92.2% no (docs/judging.md).
 - Calibrated Claude judges. A new `claude-cli` judge provider runs a logged-in
   Claude Code CLI, so no API key is needed. The `anthropic` provider now sends
   `effort` and leaves out `temperature`, which current models reject. Setups

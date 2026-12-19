@@ -1,0 +1,11 @@
+# One Gemini judge through the logged-in Antigravity CLI (`agy`, no API key needed).
+# The benchmarked agents are GLM and Qwen models, so a Gemini judge is from another family.
+# Run `agy models` to see other Gemini or Claude model IDs available through `agy-cli`.
+id = "gemini-helium-medium-v1"
+aggregate = "majority"
+
+[[judges]]
+name = "gemini-helium"
+family = "gemini"
+provider = "agy-cli"
+model = "gemini-helium-medium"
