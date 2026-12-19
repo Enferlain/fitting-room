@@ -4,6 +4,10 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Consolidated the external-task docs into `docs/external-tasks/`. The full audit
+  now sits at `docs/external-tasks/audit/` (a flat path, all 208 files) and is the
+  single source. The candidate index, score matrix and research report that
+  duplicated it without links were removed, and the READMEs point into the audit.
 - Published the full external-task audit (user decision), with all 208 files of
   the 20 November archive, the 19 probe logs included. It is in
   `docs/fitting-room-external-task-audit/`, together with the corrected research

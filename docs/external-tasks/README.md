@@ -6,31 +6,26 @@ These are benchmark tasks built on public upstream repos, as opposed to tasks mi
 
 Porting the batch into this repo's Harbor/Podman task format is the OpenSpec change [`external-task-track`](../../openspec/changes/external-task-track/), tracked by bead `fitting-room-841`.
 
-## What's here (safe to publish)
+## What's here
 
 | File | What it is |
 |---|---|
+| [audit/](audit/README.md) | The full 20 November audit, the source for every candidate: batch recommendation, [candidate index](audit/INDEX.md), [six-axis scores](audit/SCORES.md), [contamination and restore controls](audit/CONTAMINATION.md), per-candidate `candidate.md`, `task-draft.md`, `author.md` and `feasibility.md`, and probe evidence |
+| [audit/baseline/](audit/baseline/fitting-room-external-task-research.md) | The corrected research report behind the audit (C01–C17 baseline) |
+| [candidates.toml](candidates.toml) | Coverage tags for C01–C48, read by `fr tasks grid` |
 | [task-coverage.md](task-coverage.md) | Coverage tag fields and vocabularies, and how to read the grid report |
-| [candidates.toml](candidates.toml) | Coverage tags for the C01–C48 candidates |
-| [grid.py](grid.py) | Pattern × domain coverage report: `python docs/external-tasks/grid.py docs/external-tasks/candidates.toml` |
-| [index.md](index.md) | Candidate index: repository, title, area, baseline evidence |
-| [scores.md](scores.md) | Six-axis score matrix, plus public-event and variant risk |
+| [grid.py](grid.py) | The original grid script, superseded by `fr tasks grid` |
 | [runtime/](runtime/) | How batch 01 was staged on the original machine: pins (`environment.lock`, `requirements-*.txt`) and the Bubblewrap runner. Reference only, since this repo runs trials under Podman. |
 
-Batch-01 recommendation: C35, C02, C45, C37, C04, C13, C48. C06 and C08 are the strongest alternates. C10 and C16 were dropped; C11 and C14 were deferred.
+Batch-01 recommendation: C35, C02, C45, C37, C04, C13, C48 (all seven are ported:
+see "Task layout" below). C06 and C08 are the strongest alternates. C10 and C16
+were dropped; C11 and C14 were deferred.
 
-## The full audit (published)
-
-The complete 20 November audit is in the repo at
-[`../fitting-room-external-task-audit/`](../fitting-room-external-task-audit/work/external-task-research/README.md):
-per-candidate `candidate.md`, `task-draft.md`, `author.md` and `feasibility.md`,
-contamination controls, scores and probe logs. It is the same 208 files as the
-original archive. The corrected research report is
-[`../fitting-room-external-task-research.md`](../fitting-room-external-task-research.md).
-The user decided on 2026-12-19 to publish both. They describe designs and hints
-(for example the source files C02's answer cites, or the API C35's probe uses), not
-expected answers or verifiers. The excerpts in this folder were written before that
-decision and trimmed two answer-bearing notes.
+The audit is published by the user's decision (2026-12-19). It has the same 208
+files as the original archive. It describes designs and hints, such as the source
+files C02's answer cites or the API C35's probe uses, but no expected answers or
+verifiers. `candidates.toml` was written before that decision and leaves out two
+answer-bearing notes.
 
 ## What's not here (private, local only)
 
@@ -39,7 +34,7 @@ This repo is public. Anything that reveals an answer would spoil a task for mode
 | Path | Contents |
 |---|---|
 | `archive/` | The original zips and the baseline research report, byte for byte |
-| `private/audit/` | Working copy of the full audit, which is also published (see below) |
+| `private/audit/` | Working copy of the audit, identical to `audit/` here |
 | `private/author/<id>/` | Batch-01 author material: reports, oracle, alternative, near-miss, expected answers, verifiers, `staging.json` digests, validation runs |
 | `private/trials/<id>/` | Batch-01 trial trees as the agent sees them. These contain no answers, but they bundle upstream source (37 MB). The port materializes them from upstream clones instead. |
 | `private/runtime/` | Same as `runtime/` above |

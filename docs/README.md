@@ -25,8 +25,7 @@ progress is in `CHANGELOG.md`.
 |---|---|
 | [external-tasks/](external-tasks/README.md) | Tasks built on public upstream repositories: layout, commands, environments, coverage tags |
 | [public-benchmarks.md](public-benchmarks.md) | Plan for running existing public benchmarks (Harbor registry) as a separate track |
-| [fitting-room-external-task-research.md](fitting-room-external-task-research.md) | The external-task research report (corrected baseline, 20 November 2026) |
-| [fitting-room-external-task-audit/](fitting-room-external-task-audit/work/external-task-research/README.md) | The full external-task audit: candidates, scores, contamination controls, probes |
+| [external-tasks/audit/](external-tasks/audit/README.md) | The full external-task audit and research report: candidates, scores, contamination controls, probes |
 
 Session-derived (personal) tasks are private and are not documented here. Their
 authoring workflow is the `evals-from-sessions` skill in `.agents/skills/`.
