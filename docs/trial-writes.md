@@ -226,5 +226,20 @@ Set `id` to the full main container ID. Missing accounting means unknown.
 For completed trials use the create-event join above. Compare like
 workloads. A read-only task should no longer pay the former 1,377 MiB
 hcom cache copy. A verifier compiling hcom still writes hundreds of MiB.
-Incremental compilation remains unchanged pending evaluation of agents
-that build before verification (`fitting-room-5e8`).
+Incremental compilation stays on in verifiers (`fitting-room-5e8`,
+2026-12-19). Each of four oracle trials of `compact-late-follow` passed 12/12
+checks. The table gives the main container's writes from its journal scope, read
+without the `sync -f` flush. Treat the write counts as indicative.
+
+| Variant | Agent builds first | Verifier `CARGO_INCREMENTAL` | MiB written | Verifier |
+|---|---|---|---:|---:|
+| Reference only | no | default | 582.8 | 63 s |
+| Reference only | no | `0` | 54.9 | 55 s |
+| Reference, then `cargo test --no-run` | yes | default | 720.2 | 38 s |
+| Reference, then `cargo test --no-run` | yes | `0` | 849.8 | 55 s |
+
+Turning incremental compilation off only pays when nothing was built before
+verification. When the agent has built, which coding agents usually do, the
+changed setting stops the verifier reusing that build. It recompiles the crate:
+about 130 MiB more and 17 s slower. Agent builds keep their own settings. Scripts
+and logs are in `work/io-5e8/`.

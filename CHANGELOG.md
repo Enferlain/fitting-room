@@ -4,6 +4,11 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Kept incremental compilation on in Rust verifiers (fitting-room-5e8). In
+  four oracle trials of an hcom task, `CARGO_INCREMENTAL=0` cut writes from 583
+  to 55 MiB when nothing was built first. When the agent had built first, it
+  added about 130 MiB and 17 s, because the verifier could no longer reuse the
+  agent's build. See [trial writes](docs/trial-writes.md).
 - Added the external-task commands from section 3 of `external-task-track`:
   - `fr task materialize` has an upstream mode (`[metadata] source = "upstream"`).
     It archives `manifest.txt`'s paths at the pinned commit from a bare clone
