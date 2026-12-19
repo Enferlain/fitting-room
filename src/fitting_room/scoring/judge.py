@@ -528,6 +528,14 @@ def calibrate(
             "reasons": {
                 k: verdict["items"][k].get("reasons", {}) for k, ok in matches.items() if not ok
             },
+            "quotes": {
+                k: {
+                    name: str((verdict["raw"].get(name, {}).get(int(k)) or {}).get("quote") or "")
+                    for name in verdict["items"][k].get("reasons", {})
+                }
+                for k, ok in matches.items()
+                if not ok and verdict["items"][k].get("reasons")
+            },
         }
         return row, sum(matches.values()), len(matches)
 

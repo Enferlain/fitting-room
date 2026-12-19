@@ -4,6 +4,12 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Recorded rejected quote text under `quotes` on `fr judge calibrate`
+  mismatches and re-ran combined `gemini-helium-medium-v1` calibration after
+  the `grounded()` fix: **95.5%** (211/221, TPR 95.9%, TNR 94.1%, κ=0.876,
+  **0** unsupported-quote rejections; Opus vs Gemini κ jumped from 0.840 to
+  0.918, confirming the earlier `m3-design-directives` / `multi-output-plan`
+  swings were quote-matching bugs rather than judge instability).
 - Fixed two quote-grounding false rejections in `fr judge`: `_normalize()` now
   ignores inline Markdown emphasis/backtick wrappers (`**`, `*`, `` ` ``), and
   `grounded()` now searches observable tool calls (`trace`) alongside submission

@@ -138,6 +138,22 @@ def test_calibrate_against_known_answers(tmp_path):
     assert record["agreement"] == 2 / 3 and record["passed"] is False
 
 
+def test_calibrate_records_rejected_quotes(tmp_path):
+    root, _ = _root(tmp_path, {
+        "one": _reply((1, "yes", "nonexistent verbatim quote")),
+        "two": _reply((1, "yes", "nonexistent verbatim quote")),
+    })  # fmt: skip
+    cases = tmp_path / "cases"
+    (cases / "ref/submission").mkdir(parents=True)
+    (cases / "ref/submission/answer.md").write_text(ANSWER)
+    (cases / "ref/case.toml").write_text('task = "tasks/demo/census"\n[expected]\n"1" = "yes"\n')
+    rec = J.calibrate(J.load_setup("panel", root), cases, root=root)
+    row = rec["cases"][0]
+    assert row["mismatched"] == ["1"]
+    assert "not found" in row["reasons"]["1"]["one"]
+    assert row["quotes"]["1"]["one"] == "nonexistent verbatim quote"
+
+
 def test_report_marks_uncalibrated_judge_versions():
     score = {
         "run": "r", "trial": "t", "model": "m", "harness": "h", "config": {},

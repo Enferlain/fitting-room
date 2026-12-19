@@ -165,21 +165,25 @@ Submission files are cut at 400,000 characters each. The limit was 60,000, which
 hid two thirds of the 185 KB hermes-boundary patch.
 
 Combined calibration on 2026-12-19 (`work/judge-cases` +
-`work/judge-cases-negative`, 31 cases) for `gemini-helium-medium-v1` passed at
-**94.1%** across 30 graded cases (`selector-provenance` skipped at 293k chars),
-with run-to-run variance noted on `m3-design-directives` (42.9% vs 100% earlier).
+`work/judge-cases-negative`, 31 cases) for `gemini-helium-medium-v1` after
+fixing inline Markdown and tool-call normalization in `grounded()` passed at
+**95.5%** across 30 graded cases (`selector-provenance` skipped at 293k chars),
+with **0** unsupported-quote rejections. The earlier apparent swings on
+`m3-design-directives` and `multi-output-plan` were caused by the old quote
+matcher rejecting Markdown-stripped quotes, not judge instability.
+`fr judge calibrate` now also records rejected quote text under `quotes`.
 
 Across the 221 items graded by all three judges (excluding `selector-provenance`),
 every setup clears the OpenSpec 8.3 bar (`≥80%` raw, `κ ≥ 0.6`):
 
 | Setup | Accuracy | TPR (yes) | TNR (no) | Cohen's κ | Unsupported-quote rejects |
 |---|---:|---:|---:|---:|---:|
+| `gemini-helium-medium-v1` (post-fix) | 95.5% | 95.9% | 94.1% | 0.876 | 0 |
 | `opus-medium-v1` | 94.1% | 93.5% | 96.1% | 0.844 | 1 |
-| `gemini-helium-medium-v1` | 94.1% | 93.5% | 96.1% | 0.844 | 5 |
 | `sonnet-medium-v1` | 92.8% | 91.8% | 96.1% | 0.812 | 0 |
 
 Inter-rater agreement across labs: Opus vs Sonnet **96.9%** (`κ=0.922`), Opus vs
-Gemini **93.7%** (`κ=0.840`), Sonnet vs Gemini **93.2%** (`κ=0.831`).
+Gemini **96.8%** (`κ=0.918`), Sonnet vs Gemini **96.4%** (`κ=0.908`).
 
 Ten of the 11 retained Qwen4 trials (`fitting-room-kap.36`) are scored with
 `gemini-helium-medium-v1` and show `(calibrated)` in `fr report`; only
