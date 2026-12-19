@@ -247,6 +247,154 @@ def ensure_python(inputs: PythonInputs, store: Path, *, offline: bool = False) -
         return data
 
 
+@dataclass(frozen=True)
+class ExternalInputs:
+    """``kind = "external"``: a venv from hash-pinned requirements, code from the trial.
+
+    The package under test is never installed: a ``.pth`` file puts ``python_paths``
+    under the trial's ``/work/<repo>`` on ``sys.path``, so imports resolve to the
+    agent's working copy.
+    """
+
+    repo: str
+    python: str
+    requirements: str
+    python_paths: tuple[str, ...]
+    packages: tuple[str, ...]
+
+    @property
+    def key(self) -> str:
+        payload = [RECIPE, "external", self.python, self.requirements, self.python_paths]
+        return hashlib.sha256(json.dumps(payload).encode()).hexdigest()[:20]
+
+
+def external_inputs(env: str, configs: Path = REPO_CONFIGS) -> ExternalInputs:
+    config = benchmark_config(env, configs)
+    repo, _ = split_env(env)
+    python = config.get("python")
+    if not isinstance(python, str) or not re.fullmatch(r"3\.\d+\.\d+t?", python):
+        raise StoreError(f"{repo}: [benchmark] python must pin the interpreter patch version")
+    name = config.get("requirements")
+    path = (configs / name).resolve() if isinstance(name, str) else None
+    if path is None or not path.is_relative_to(configs.resolve()) or not path.is_file():
+        raise StoreError(f"{repo}: [benchmark] requirements must name a file under {configs}")
+    requirements = path.read_text()
+    for line in _requirement_lines(requirements):
+        if "--hash=" not in line:
+            raise StoreError(f"{repo}: requirement without --hash in {name}: {line.split()[0]}")
+    paths = config.get("python_paths", ["."])
+    for p in paths:
+        parts = Path(p).parts
+        if not isinstance(p, str) or Path(p).is_absolute() or ".." in parts:
+            raise StoreError(f"{repo}: unsafe python_paths entry {p!r}")
+    packages = config.get("packages", [])
+    if not packages or not all(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", p) for p in packages):
+        raise StoreError(f"{repo}: [benchmark] packages must list the import names under test")
+    return ExternalInputs(repo, python, requirements, tuple(paths), tuple(packages))
+
+
+def _requirement_lines(text: str) -> list[str]:
+    """Logical requirement lines (continuations joined), without comments or options."""
+    lines, current = [], ""
+    for raw in text.splitlines():
+        line = raw.split(" #", 1)[0].rstrip()
+        if line.lstrip().startswith("#"):
+            continue
+        current += line[:-1] + " " if line.endswith("\\") else line
+        if not line.endswith("\\"):
+            if current.strip() and not current.lstrip().startswith("-"):
+                lines.append(current.strip())
+            current = ""
+    return lines
+
+
+def expose_paths(venv: Path, worktree: str, paths: tuple[str, ...], env: dict[str, str]) -> None:
+    python = venv / "bin/python"
+    site = Path(
+        _command([str(python), "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"], env)
+    )
+    entries = [str(Path(worktree) / p) if p != "." else worktree for p in paths]
+    (site / "fitting-room-project.pth").write_text("".join(e + "\n" for e in entries))
+
+
+def check_packages(
+    venv: Path, packages: tuple[str, ...], worktree: str, env: dict[str, str]
+) -> None:
+    """Refuse a store venv in which a package under test resolves outside the worktree."""
+    script = (
+        "import importlib.util, json, sys\n"
+        "out = {}\n"
+        "for name in sys.argv[1:]:\n"
+        "    spec = importlib.util.find_spec(name)\n"
+        "    out[name] = spec.origin if spec else None\n"
+        "print(json.dumps(out))\n"
+    )
+    found = json.loads(_command([str(venv / "bin/python"), "-c", script, *packages], env))
+    for name, origin in found.items():
+        if origin is not None and not str(origin).startswith(worktree.rstrip("/") + "/"):
+            raise StoreError(f"package under test {name!r} is installed in the store env: {origin}")
+
+
+def ensure_external(inputs: ExternalInputs, store: Path, *, offline: bool = False) -> dict:
+    cache = uv_cache()
+    check_uv_filesystem(store, cache)
+    directory = store / "envs" / inputs.repo / inputs.key
+    record = directory / "env.json"
+    venv = directory / "venv"
+    with (
+        store_lock(store, exclusive=False),
+        store_lock(store / "locks" / inputs.repo / inputs.key, exclusive=True),
+    ):
+        if record.is_file():
+            data = json.loads(record.read_text())
+            if (venv / "bin/python").exists() and Path(data["python"]).is_file():
+                return data
+            raise StoreError(f"Canonical environment is incomplete: {directory}")
+        env = {k: v for k, v in os.environ.items() if not k.startswith("UV_")}
+        env.update(
+            UV_CACHE_DIR=str(cache),
+            UV_LINK_MODE="hardlink",
+            UV_PYTHON_INSTALL_DIR=str(store / "python"),
+        )
+        if offline:
+            env["UV_OFFLINE"] = "1"
+        for key in ("VIRTUAL_ENV", "PYTHONPATH", "PYTHONHOME", "CONDA_PREFIX"):
+            env.pop(key, None)
+        python = managed_python(inputs.python, store, offline=offline)
+        worktree = f"/work/{inputs.repo}"
+        with building_entry(directory):
+            _command(["uv", "venv", "--quiet", "--python", str(python), str(venv)], env)
+            with tempfile.TemporaryDirectory(dir=store) as tmp:
+                requirements = Path(tmp) / "requirements.txt"
+                requirements.write_text(inputs.requirements)
+                _command(
+                    [
+                        "uv", "pip", "install", "--quiet", "--python", str(venv / "bin/python"),
+                        "--require-hashes", "--no-deps", "-r", str(requirements),
+                    ],
+                    env,
+                )  # fmt: skip
+            check_packages(venv, inputs.packages, worktree, env)
+            expose_paths(venv, worktree, inputs.python_paths, env)
+            data = {
+                "repo": inputs.repo,
+                "key": inputs.key,
+                "kind": "external",
+                "venv": str(venv),
+                "python": str(python),
+                "interpreter": _command([str(python), "--version"], env),
+                "free_threaded": inputs.python.endswith("t"),
+                "requirements_sha256": hashlib.sha256(inputs.requirements.encode()).hexdigest(),
+                "python_paths": list(inputs.python_paths),
+                "packages": list(inputs.packages),
+            }
+            (directory / "requirements.txt").write_text(inputs.requirements)
+            pending = record.with_suffix(".tmp")
+            pending.write_text(json.dumps(data, indent=2) + "\n")
+            pending.rename(record)
+        return data
+
+
 def _versions(lock: str) -> dict[str, set[str]]:
     versions: dict[str, set[str]] = {}
     for package in tomllib.loads(lock).get("package", []):
@@ -304,9 +452,15 @@ def _cargo_lock_check(src: Path, canonical: str, historical: str, manifest: str)
 def check_task(task: Path, configs: Path = REPO_CONFIGS) -> dict:
     from fitting_room.bench_native import PYTORTCH_MANIFESTS, rust_manifests
 
-    repo, commit = task_source(task)
     env = task_env(task)
     config = benchmark_config(env, configs)
+    if config.get("kind") == "external":
+        return {
+            "repo": split_env(env)[0],
+            "kind": "external",
+            "key": external_inputs(env, configs).key,
+        }
+    repo, commit = task_source(task)
     src = repo_path(repo)
     if not re.fullmatch(r"[a-fA-F0-9]{7,40}", commit):
         raise StoreError(f"{task}: expected a Git commit ID")

@@ -19,7 +19,7 @@
 
 ## 4. Environments and store components
 
-- [ ] 4.1 Support `kind = "external"` repo configs (`upstream`, `python`, hash-pinned `requirements`) in `fr env ensure`, with the code under test reachable only from `/work/<repo>`. Verify with a test that `import <pkg>` resolves inside the trial working copy and that the store environment has no copy of the package under test.
+- [x] 4.1 Support `kind = "external"` repo configs (`upstream`, `python`, hash-pinned `requirements`) in `fr env ensure`, with the code under test reachable only from `/work/<repo>`. Verify with a test that `import <pkg>` resolves inside the trial working copy and that the store environment has no copy of the package under test. (Done: `ensure_external` builds a uv venv with `--require-hashes --no-deps`; `python_paths` go on `sys.path` through a `.pth` pointing into `/work/<repo>`; `packages` resolving outside the worktree are refused. Unit-tested on a throwaway venv; a full build comes with 4.2.)
 - [ ] 4.2 Add repo configs and pinned requirements for `langgraph`, `openai-agents`, `tinygrad`, `pytorch-custom-op` (C35, PyTorch 2.15.0+cpu), `meson`, `tokenizers` and `pybind11`, generated from `requirements-*.txt` and `environment.lock`. Verify that `fr env ensure` builds each one and that the dist-info versions match `environment.lock`.
 - [ ] 4.3 Add store components for CPython 3.14.10 and 3.14.10t, CMake 4.4.5 + Ninja 1.13.2, and Rust 1.100.0 with the C04 vendored crates. Verify that `fr env check` reports each one, and that an offline `cargo build --offline` of C04's bindings succeeds against the read-only vendor mount.
 

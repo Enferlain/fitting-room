@@ -4,6 +4,12 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Added `kind = "external"` benchmark environments (external-task-track 4.1).
+  Each is a uv venv installed from hash-pinned requirements with `--no-deps`.
+  `python_paths` under the trial's `/work/<repo>` go on `sys.path` through a
+  `.pth` file, so the package under test is imported from the agent's working
+  copy. A store environment in which a listed package resolves elsewhere is
+  refused. Store GC keeps these environments, and `fr env check` reports them.
 - Kept incremental compilation on in Rust verifiers (fitting-room-5e8). In
   four oracle trials of an hcom task, `CARGO_INCREMENTAL=0` cut writes from 583
   to 55 MiB when nothing was built first. When the agent had built first, it

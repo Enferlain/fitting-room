@@ -14,7 +14,9 @@ from pathlib import Path
 
 from fitting_room.bench_env import (
     benchmark_config,
+    ensure_external,
     ensure_python,
+    external_inputs,
     managed_python,
     python_inputs,
     split_env,
@@ -217,6 +219,8 @@ def ensure_environment(
     repo, _ = split_env(env)
     if config.get("kind", "python") == "python":
         return ensure_python(python_inputs(env, configs), store, offline=offline)
+    if config["kind"] == "external":
+        return ensure_external(external_inputs(env, configs), store, offline=offline)
     key = native_key(env, config, configs)
     dest = store / "envs" / repo / key
     record = dest / "env.json"

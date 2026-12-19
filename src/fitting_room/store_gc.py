@@ -8,7 +8,12 @@ import shutil
 import tomllib
 from pathlib import Path
 
-from fitting_room.bench_env import benchmark_config, benchmark_envs, python_inputs
+from fitting_room.bench_env import (
+    benchmark_config,
+    benchmark_envs,
+    external_inputs,
+    python_inputs,
+)
 from fitting_room.bench_native import native_key
 from fitting_room.config import ConfigRoot, load_run
 from fitting_room.harness_store import RECIPES
@@ -43,7 +48,9 @@ def collect_store(store: Path, root: ConfigRoot, *, apply: bool = False) -> list
                 kind = env_config.get("kind", "python")
                 if kind in ("python", "python+rust"):
                     keys.add(python_inputs(env, configs).key)
-                if kind != "python":
+                if kind == "external":
+                    keys.add(external_inputs(env, configs).key)
+                elif kind != "python":
                     keys.add(native_key(env, env_config, configs))
             canonical[path.stem] = keys
         run_configs = sorted(root.runs.glob("*.toml"))
