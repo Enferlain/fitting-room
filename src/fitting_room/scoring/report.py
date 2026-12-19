@@ -82,6 +82,7 @@ def summarize(scores: list[dict]) -> dict:
         if findings
         else None,
         "agent_timeouts": sum(1 for s in valid if s["limits"]["agent_timeout"]),
+        "turn_limits": sum(1 for s in valid if s["limits"].get("turn_limit")),
         "cost_total": sum(known_cost) if len(known_cost) == len(costs) and costs else None,
         "cost_per_pass": (sum(known_cost) / len(passed))
         if passed and len(known_cost) == len(costs)
@@ -130,8 +131,8 @@ def render(scores: list[dict], calibrated: dict[str, bool] | None = None) -> str
         "## Correctness",
         "",
         "| Configuration | Runs | Tasks | Trials | Pass rate | Spread (rounds) | "
-        "Findings | Agent timeouts | Infra errors |",
-        "|---|---|---:|---:|---:|---|---:|---:|---:|",
+        "Findings | Agent timeouts | Turn limits | Infra errors |",
+        "|---|---|---:|---:|---:|---|---:|---:|---:|---:|",
     ]
     summaries = {run: summarize(trials) for run, trials in sorted(groups.items())}
     for run, trials in sorted(groups.items()):
@@ -145,7 +146,7 @@ def render(scores: list[dict], calibrated: dict[str, bool] | None = None) -> str
         lines.append(
             f"| {run} | {_runs(trials)} | {s['tasks']} | {s['trials']}"
             f" | {_fmt(s['pass_rate'], 'pct')} | {spread} | {_fmt(s['findings_rate'], 'pct')}"
-            f" | {s['agent_timeouts']} | {s['infra_errors']} |"
+            f" | {s['agent_timeouts']} | {s['turn_limits']} | {s['infra_errors']} |"
         )
     lines += [
         "",

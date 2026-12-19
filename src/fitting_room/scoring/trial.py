@@ -146,6 +146,39 @@ def failed_calls(agent_dir: Path) -> int | None:
     return None
 
 
+TURN_LIMIT_PATTERN = re.compile(r"\b(max(?:imum)?[ _-]?turns?|turn[ _-]?limit|step[ _-]?limit)\b", re.I)
+
+
+def turn_limit_hit(agent_dir: Path, result: dict) -> bool | None:
+    """Whether the agent hit a turn limit, from result.json or native logs; None if unknown."""
+    exc = str(((result.get("exception_info") or {}).get("exception_type")) or "")
+    if re.search(r"TurnLimit|MaxTurns", exc, re.I):
+        return True
+    opencode = agent_dir / "opencode-v2.txt"
+    claude = agent_dir / "claude-code.txt"
+    codex = agent_dir / "codex.txt"
+    if claude.is_file():
+        for line in claude.read_text(errors="replace").splitlines():
+            event = _loads(line)
+            if event.get("subtype") == "error_max_turns":
+                return True
+        return False
+    if opencode.is_file():
+        for line in opencode.read_text(errors="replace").splitlines():
+            event = _loads(line)
+            err = event.get("error") or ((event.get("part") or {}).get("state") or {}).get("error")
+            if err and TURN_LIMIT_PATTERN.search(str(err)):
+                return True
+        return False
+    if codex.is_file():
+        for line in codex.read_text(errors="replace").splitlines():
+            event = _loads(line)
+            if event.get("type") == "turn.failed" and TURN_LIMIT_PATTERN.search(str(event)):
+                return True
+        return False
+    return None
+
+
 def _loads(line: str) -> dict:
     try:
         value = json.loads(line)
@@ -267,7 +300,10 @@ def score_trial(trial: Path, *, root: Path = ROOT) -> dict:
             "checks": rewards,
             "exception": outcome.exception_type,
         },
-        "limits": {"agent_timeout": outcome.agent_timed_out, "turn_limit": None},
+        "limits": {
+            "agent_timeout": outcome.agent_timed_out,
+            "turn_limit": turn_limit_hit(trial / "agent", result),
+        },
         "tokens": None
         if trajectory is None
         else {

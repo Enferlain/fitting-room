@@ -1,6 +1,20 @@
 # Harnesses
 
-Per-harness notes (task 4.7 will complete this). Harbor 0.26.0 ships built-in agents for all five harnesses in scope: `codex`, `claude-code`, `opencode` / `opencode-v2`, `hermes`, and `pi` (base for Oh My Pi). Check options with `uv run harbor agent schema <name>` and credential handling with `uv run harbor agent auth <name>`.
+Per-harness notes. Harbor 0.26.0 ships built-in agents for all five harnesses in scope: `codex`, `claude-code`, `opencode` / `opencode-v2`, `hermes`, and `pi` (base for Oh My Pi). Check options with `uv run harbor agent schema <name>` and credential handling with `uv run harbor agent auth <name>`.
+
+## Adapter wiring in `fr run`
+
+All five harnesses run through fitting-room subclasses that verify the pinned store binary without downloading anything inside a trial:
+
+| Harness | Adapter (`src/fitting_room/adapters/`) | Supported providers | Notes |
+|---|---|---|---|
+| `codex` | `pinned:FrCodex` | `local` | Responses API only (`/v1/responses`); `CODEX_AUTH_JSON_PATH` / `CODEX_FORCE_AUTH_JSON` are stripped by `fr run` so host login is never uploaded. `disable_web_search = true`. |
+| `claude-code` | `pinned:FrClaudeCode` | `zai` | Uses `https://api.z.ai/api/anthropic` with Agent Vault placeholder token (`ANTHROPIC_AUTH_TOKEN`). |
+| `opencode` | `pinned:FrOpenCode` | `local` | Uses Harbor's `opencode-v2` agent; OpenAI-compatible Chat Completions. `effort` is recorded in the sidecar, not passed (llama.cpp has no variant flag). |
+| `hermes` | `hermes:FrHermes` | `zai`, `local` | Uses native `zai` provider (`GLM_API_KEY` + `GLM_BASE_URL`) for GLM and `openai` provider for local models; exports usage from `state.db`. |
+| `omp` | `omp:OhMyPi` | `zai` | Thin subclass of Harbor's `pi` agent; runs `omp -p --mode json --approval-mode yolo` using the pinned standalone binary. |
+
+Local runs with a `serving_profile` check `work/serving/smoke/<profile>--<harness>.json` (written by `fr serve smoke <profile> <harness>`); a failing smoke record skips that run cleanly in `fr run`. Campaigns that combine a local serving profile with GPU tasks enforce distinct `serving_gpu` and `task_gpu` UUIDs (including collisions with `CUDA_VISIBLE_DEVICES` in the profile YAML) and check `[metadata] gpu_vram_gb` via `nvidia-smi`.
 
 ## Versions on the host
 

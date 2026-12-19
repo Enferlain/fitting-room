@@ -4,6 +4,11 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Completed `fitting-room-wzv`: added `turn_limit_hit()` in `fr score` (reads
+  `result.json` plus `claude-code`, `opencode-v2` and `codex` native logs;
+  unknown logs stay `null`) and a `Turn limits` column in `fr report`.
+- Updated `docs/harnesses.md` (`benchmark-foundation` 4.7) with all five pinned
+  Podman adapters, supported providers, serving smoke gate and GPU split rules.
 - Enforced campaign GPU split and VRAM checks (benchmark-foundation 5.5):
   `check_gpu_split()` rejects `serving_gpu == task_gpu` and collisions with a
   serving profile's `CUDA_VISIBLE_DEVICES` UUIDs, and `check_task_gpu()` checks

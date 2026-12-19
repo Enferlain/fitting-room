@@ -118,6 +118,31 @@ def test_native_failures_provider_and_priced_cost(tmp_path):
     )
     # 100 prompt (50 cached) and 10 output tokens: (50 x 1 + 50 x 0.5 + 10 x 4) / 1e6
     assert priced["cost_source"] == "prices" and priced["cost_usd"] == 0.000115
+
+
+def test_turn_limit_detection_and_report_column(tmp_path):
+    root = _root(tmp_path)
+    # No native log -> unknown (None).
+    assert score_trial(_trial(tmp_path, "tl0", [_call("bash", command="x")]), root=root)["limits"]["turn_limit"] is None
+    # Clean OpenCode log -> False.
+    clean = score_trial(_trial(tmp_path, "tl1", [_call("bash", command="x")], native="{}\n"), root=root)
+    assert clean["limits"]["turn_limit"] is False
+    # OpenCode turn limit -> True.
+    hit = score_trial(
+        _trial(
+            tmp_path, "tl2", [_call("bash", command="x")],
+            native=json.dumps({"type": "error", "error": "reached max turns"}) + "\n",
+        ),
+        root=root,
+    )
+    assert hit["limits"]["turn_limit"] is True
+    # Claude Code error_max_turns -> True.
+    t_cc = _trial(tmp_path, "tl3", [_call("bash", command="x")])
+    (t_cc / "agent/claude-code.txt").write_text(json.dumps({"subtype": "error_max_turns"}) + "\n")
+    assert score_trial(t_cc, root=root)["limits"]["turn_limit"] is True
+    table = render([clean, hit])
+    assert "| Turn limits |" in table
+    assert "| 0 | 1 | 0 |" in table
     unknown = score_trial(
         _trial(tmp_path, "t8", [_call("bash", command="x")], model="other/m"), root=root
     )

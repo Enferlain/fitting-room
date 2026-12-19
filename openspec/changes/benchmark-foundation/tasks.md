@@ -31,7 +31,7 @@
 - [ ] 4.5 Implement arm mapping (design D6) for all five adapters with only `stock` populated, and verify a test arm with a marker sentence in `system_append.md` reaches each harness (the agent can echo it)
 - [x] 4.6 Provision `dev-stack` (bd and OpenSpec) in the shared store, initialize bd per trial, and verify that each of the five harnesses completes a smoke task calling both tools. Verify absence of both tools with `none` and refusal of unsupported items.
 - [ ] 4.6a Verify opt-in MCP and skill registration in live trials and wire optional toolkit announcements through the arm mechanism in 4.5.
-- [ ] 4.7 Document per-harness notes (versions, protocol support, toolkit support, known quirks) in `docs/harnesses.md`
+- [x] 4.7 Document per-harness notes (versions, protocol support, toolkit support, known quirks) in `docs/harnesses.md` (Done: `docs/harnesses.md` now covers all five pinned Podman adapters, supported providers, protocols, effort mapping, toolkits, serving smoke gate and GPU split.)
 
 ## 5. Local model serving
 
