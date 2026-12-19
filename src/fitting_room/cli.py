@@ -225,6 +225,41 @@ def task_materialize(
         typer.echo("warning: repo has submodules; their contents are not in the snapshot")
 
 
+@app.command()
+def score(
+    paths: list[Path] = typer.Argument(..., help="Results directories (campaign, job or trial)"),
+    force: bool = typer.Option(False, help="Recompute scores.json even if present"),
+) -> None:
+    """Write scores.json (measured dimensions) into every trial under PATHS."""
+    from fitting_room.scoring.trial import trial_dirs, write_scores
+
+    trials = trial_dirs(paths)
+    for trial in trials:
+        write_scores(trial, force=force)
+    typer.echo(f"scored {len(trials)} trials")
+
+
+@app.command()
+def report(
+    paths: list[Path] = typer.Argument(..., help="Results directories to report on"),
+    out: Path = typer.Option(None, help="Write the Markdown report here instead of stdout"),
+) -> None:
+    """Per-configuration, per-dimension tables over scored trials (scores missing ones)."""
+    from fitting_room.scoring.report import render
+    from fitting_room.scoring.trial import trial_dirs, write_scores
+
+    scores = [write_scores(trial) for trial in trial_dirs(paths)]
+    if not scores:
+        typer.echo("no trials found", err=True)
+        raise typer.Exit(1)
+    text = render(scores)
+    if out:
+        out.write_text(text)
+        typer.echo(f"wrote {out} ({len(scores)} trials)")
+    else:
+        typer.echo(text)
+
+
 @task_app.command("hydrate")
 def task_hydrate(
     task_dir: Path = typer.Argument(..., help="External task directory (<id>-<slug>)"),

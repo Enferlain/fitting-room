@@ -47,6 +47,9 @@ class Item:
     command: str | None = None
     args: list[str] = field(default_factory=list)
     path: str | None = None
+    #: Usage checks for `fr score`: ``{name, sequence}``, passing when commands with
+    #: these prefixes ran in this order.
+    checks: list[dict] = field(default_factory=list)
 
 
 @dataclass

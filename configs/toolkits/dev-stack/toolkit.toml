@@ -15,6 +15,11 @@ name = "bd"
 kind = "cli"
 usage = ["bd "]
 
+# Passes when the trial ran these commands in this order (fr score, toolkit usage).
+[[items.checks]]
+name = "issue_created_and_closed"
+sequence = ["bd create", "bd close"]
+
 [[items]]
 name = "openspec"
 kind = "cli"

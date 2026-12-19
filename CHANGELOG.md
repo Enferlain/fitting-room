@@ -4,6 +4,16 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-19
 
+- Added `fr score` and `fr report` (benchmark-foundation 8.1, 8.4, 8.5). Scores
+  are measured from stored trials with no model: correctness and verifier
+  sub-rewards, agent timeouts, tokens, cost, time, turns, tool calls (failed and
+  repeated), verified-before-finishing and toolkit usage, with `null` for unknowns.
+  `fr report` shows them per configuration (model × harness × effort × arm ×
+  toolkit), with pass-rate spread across repeat rounds and cost per pass.
+  Infrastructure errors are listed separately. On the existing Qwen4 OpenCode
+  smokes it merges 25 trials across 22 run files into one configuration: 88% pass,
+  20% of review findings avoided. See [scoring](docs/scoring.md). The judge
+  options are in [judging](docs/judging.md): 23 of 57 tasks depend on one.
 - Ported all seven batch-01 external tasks to Podman (external-task-track
   sections 4.2-4.3, 5.1 and 6): C45 LangGraph replay, C48 Agents SDK approvals,
   C02 tinygrad cache trace, C37 pybind11 ownership review, C35 PyTorch custom op,
