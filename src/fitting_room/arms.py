@@ -171,14 +171,17 @@ def arm_setup_command(harness: str, arm: Arm) -> str | None:
                 )
             )
         elif harness == "codex":
-            # Write developer_instructions into $CODEX_HOME/config.toml (idempotent append/create).
+            # Prepend developer_instructions at the top of $CODEX_HOME/config.toml so it
+            # stays a top-level TOML key (before any [table] header). `grep -v` returns 1
+            # when no lines remain, so guard it with `|| true`.
             cfg_path = f'"{home.strip(chr(34))}/config.toml"'
             line = f"developer_instructions = {json.dumps(arm.system_append)}\n"
             cmds.append(
                 f"mkdir -p {home} && "
-                f'if [ -f {cfg_path} ]; then grep -v "^developer_instructions =" {cfg_path} '
-                f"> {cfg_path}.tmp && mv {cfg_path}.tmp {cfg_path}; fi && "
-                f'printf "%s" {shlex.quote(line)} >> {cfg_path}'
+                f"{{ printf '%s' {shlex.quote(line)}; "
+                f"if [ -f {cfg_path} ]; then "
+                f'grep -v "^developer_instructions =" {cfg_path} || true; fi; }} '
+                f"> {cfg_path}.tmp && mv {cfg_path}.tmp {cfg_path}"
             )
         elif harness == "opencode":
             append_path = f'"{home.strip(chr(34))}/arm_system_append.md"'
@@ -224,6 +227,8 @@ def arm_from_env(name: str, env: dict[str, str] | None) -> Arm | None:
 def inject_arm_into_command(harness: str, command: str, arm: Arm | None) -> str:
     """Prepend arm staging commands and inject CLI system-append flags where applicable."""
     if arm is None or arm.is_empty:
+        return command
+    if harness == "codex" and "codex exec" not in command:
         return command
     if harness == "omp" and arm.system_append and "omp --print --mode json " in command:
         command = command.replace(

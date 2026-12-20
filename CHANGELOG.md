@@ -4,6 +4,24 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-20
 
+- Verified live harness isolation, arm mapping, opt-in MCP/skill toolkits, and
+  serving smoke gate in rootless Podman (`benchmark-foundation` `4.2`, `4.5`,
+  `4.6a` / `fitting-room-kap.21`, `5.3`, `5.4`; `docs/harnesses.md`):
+  - **`4.2` empty harness home:** `codex` 0.163.0, `opencode` 2.2.6, and
+    `claude-code` 2.1.263 passed `home-check` (`1.0`, zero host `auth.json` /
+    `AGENTS.md` / `CLAUDE.md` leaks).
+  - **`4.5` arm mapping:** verified across all five adapters; fixed a real bug
+    in `src/fitting_room/arms.py` where `codex` appended `developer_instructions`
+    after TOML tables and `grep -v` exited 1 when `config.toml` had no other
+    lines (now prepends only on `codex exec` with `|| true`).
+  - **`4.6a` opt-in MCP + skill + `announce_text`:** all five adapters passed
+    `toolkit-fixture` (`1.0`: `PONG_MCP_46A`, `SKILL_PHRASE_46A`,
+    `ANNOUNCE_46A`) with `fitting_room.json` recording exact `placement` and
+    `announce_applied: true` (note: `fr-base/cpu:1` ships `node`, not `python3`).
+  - **`5.3`/`5.4` serving smoke gate:** verified live broken-profile skip
+    against standalone `llama-swap.exe` on `127.0.0.1:18080` (`broken-smoke-53`
+    failed `opencode` smoke, `run_campaign()` skipped cleanly, `serve_down()`
+    released port 18080 without touching everyday `:8080`).
 - Cleared non-task repo-side backlog across scoring, arm mapping, task
   validation, docs, and follow-up beads:
   - `src/fitting_room/scoring/trial.py` & `report.py`: added Oh My Pi (`pi.txt`)

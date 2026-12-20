@@ -36,6 +36,16 @@ Serving profile `qwen35-9b-3080` (`uv run fr serve up qwen35-9b-3080`), task `sp
 | Codex 0.163.0 | `fr run smoke-codex` (`codex-qwen35-9b`) | Responses API via llama-server | reward 1, ATIF with an `exec_command` tool call, usage recorded (12,691 in / 6,336 cached / 63 out), install 2.5 min (2026-11-18) |
 | Hermes 2026.9.24 (`f97608f1`) | `fr run smoke-hermes` (`hermes-qwen35-9b`) | OpenAI-compatible via llama-server | reward 1, ATIF written, usage from the session export (10,644 in / 10,513 cached / 68 out) (2026-11-17) |
 
+### Live isolation, arm mapping, and toolkit checks (2026-12-20)
+
+Verified in rootless Podman against live `strata/qwen4` (`:8080`, local harnesses) and `zai/glm-5.3-flash` (`claude-code`, `omp`):
+
+- **Empty harness home (`4.2`):** `codex` 0.163.0 (17s), `opencode` 2.2.6 (12s), and `claude-code` 2.1.263 (7s) passed `home-check` (`reward=1.0`, zero host `auth.json` / `AGENTS.md` / `CLAUDE.md` leaks).
+- **Arm mapping (`4.5`):** All five adapters passed with `system_append.md` (`codex` via prepended `developer_instructions` in `$CODEX_HOME/config.toml`, `opencode` via `opencode.json#instructions`, `claude-code` and `omp` via `--append-system-prompt`, `hermes` via `$HERMES_HOME/SOUL.md`). Caught and fixed a `codex` bug where `grep -v` exited 1 on empty `config.toml` and `developer_instructions` must sit before any `[table]` header.
+- **Opt-in MCP + skill + `announce_text` (`4.6a`):** All five adapters passed `toolkit-fixture` (`reward=1.0`: `PONG_MCP_46A`, `SKILL_PHRASE_46A`, `ANNOUNCE_46A`) using a self-contained `node -e` stdio MCP server (`fr-base/cpu:1` has `/usr/local/bin/node`, no `python3`) and `fitting_room.json` recorded exact `placement` and `announce_applied: true`.
+- **Broken-profile smoke gate (`5.3`):** Standalone `llama-swap.exe` on `127.0.0.1:18080` with `broken-smoke-53` failed `opencode` smoke (`NonZeroAgentExitCodeError`), subsequent `run_campaign()` returned 0 jobs with skip reason, and `serve_down()` closed port 18080 cleanly.
+- **Local protocols (`5.4`):** OpenCode and Hermes use OpenAI-compatible Chat Completions; Codex uses Responses API (`/v1/responses`); Claude Code is `zai`-only (Anthropic Messages endpoint via Agent Vault) per `runner.py:SUPPORTED`.
+
 llama.cpp ignores the API key; the local placeholder is `no-key-required` because Hermes rejects obvious placeholders.
 
 ## Agent Vault and historical GLM smoke results
