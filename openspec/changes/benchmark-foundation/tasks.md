@@ -28,9 +28,9 @@
 - [ ] 4.2 Add thin pinned subclasses for Harbor's `codex`, `claude-code` and `opencode` adapters with an empty harness home, and verify each passes a smoke task against a hosted model and that no host config is present in the container (test greps for host AGENTS.md, memories, hooks)
 - [x] 4.3 Implement the Oh My Pi adapter from Harbor's `pi` adapter, with native log capture and ATIF conversion, and verify it passes the smoke task and produces an ATIF trajectory with tool calls
 - [x] 4.4 Implement the Hermes adapter per the 4.1 findings, with native log capture, usage from `state.db`, and ATIF conversion, and verify it passes the smoke task with usage recorded
-- [ ] 4.5 Implement arm mapping (design D6) for all five adapters with only `stock` populated, and verify a test arm with a marker sentence in `system_append.md` reaches each harness (the agent can echo it)
+- [ ] 4.5 Implement arm mapping (design D6) for all five adapters with only `stock` populated, and verify a test arm with a marker sentence in `system_append.md` reaches each harness (the agent can echo it) (Partly: `src/fitting_room/arms.py`, adapter wiring, sidecar placement metadata, and unit tests in `tests/test_arms.py` done; live container echo check across all five harnesses pending.)
 - [x] 4.6 Provision `dev-stack` (bd and OpenSpec) in the shared store, initialize bd per trial, and verify that each of the five harnesses completes a smoke task calling both tools. Verify absence of both tools with `none` and refusal of unsupported items.
-- [ ] 4.6a Verify opt-in MCP and skill registration in live trials and wire optional toolkit announcements through the arm mechanism in 4.5.
+- [ ] 4.6a Verify opt-in MCP and skill registration in live trials and wire optional toolkit announcements through the arm mechanism in 4.5. (Partly: `announce_text` / `announce.md` now folds into `load_arm()` when `announce = true`; live MCP/skill fixture trial pending.)
 - [x] 4.7 Document per-harness notes (versions, protocol support, toolkit support, known quirks) in `docs/harnesses.md` (Done: `docs/harnesses.md` now covers all five pinned Podman adapters, supported providers, protocols, effort mapping, toolkits, serving smoke gate and GPU split.)
 
 ## 5. Local model serving
@@ -73,7 +73,7 @@
 
 - [ ] 9.1 Run a pilot campaign: accepted tasks × at least one config per harness (hosted) plus one local-model config, each with toolkit `none` and at least one harness also with `dev-stack`, 3 repeats, and verify the report renders with no unexplained infrastructure errors
 - [ ] 9.2 User labels at least 30 pilot trials with `fr label`. Run calibration and record per-dimension agreement in `docs/scoring.md`
-- [ ] 9.3 File beads issues for follow-up changes: OpenShell environment, multi-turn simulated user (Harbor multi-step / hcom), synthetic task generation (bug injection, answer-first Q&A, seeded flaws), persona/memory arms
+- [x] 9.3 File beads issues for follow-up changes: OpenShell environment, multi-turn simulated user (Harbor multi-step / hcom), synthetic task generation (bug injection, answer-first Q&A, seeded flaws), persona/memory arms (Done: OpenShell, multi-turn simulated user, and synthetic task generation filed; persona/memory arms already tracked by `fitting-room-kap.66`.)
 
 ## Workflow follow-up
 

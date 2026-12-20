@@ -47,7 +47,9 @@ def repeat_rounds(scores: list[dict]) -> list[float]:
         by_task[(s["task"]["name"], s["task"]["version"])].append(s)
     rounds = defaultdict(list)
     for trials in by_task.values():
-        for k, s in enumerate(sorted(trials, key=lambda s: s["trial"])):
+        for k, s in enumerate(
+            sorted(trials, key=lambda s: (s.get("started_at") or "", s["trial"]))
+        ):
             rounds[k].append(s["correctness"]["status"] == "pass")
     return [sum(r) / len(r) for _, r in sorted(rounds.items())]
 
@@ -130,8 +132,8 @@ def render(scores: list[dict], calibrated: dict[str, bool] | None = None) -> str
         "",
         "## Automated verifier checks",
         "",
-        "*(Mechanical verifier pass rate only — includes delivery-only checks on `judge_only` tasks; "
-        "see Grounded evaluation below for substantive quality and trustworthiness.)*",
+        "*(Mechanical verifier pass rate only — includes delivery-only checks on `judge_only` "
+        "tasks; see Grounded evaluation below for substantive quality and trustworthiness.)*",
         "",
         "| Configuration | Runs | Tasks | Trials | Verifier pass rate | Spread (rounds) | "
         "Findings | Agent timeouts | Turn limits | Infra errors |",

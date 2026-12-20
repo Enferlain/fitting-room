@@ -4,6 +4,31 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-20
 
+- Cleared non-task repo-side backlog across scoring, arm mapping, task
+  validation, docs, and follow-up beads:
+  - `src/fitting_room/scoring/trial.py` & `report.py`: added Oh My Pi (`pi.txt`)
+    and Hermes (`hermes-session.jsonl`) parsing for `failed_calls()` and
+    `turn_limit_hit()` (empty logs stay `null`), broadened `TURN_LIMIT_PATTERN`
+    for `max_turns_exceeded`, recorded `started_at` in `scores.json`, and
+    ordered `repeat_rounds()` chronologically instead of by random trial suffix.
+  - `src/fitting_room/arms.py`, `toolkits.py`, `adapters/pinned.py`,
+    `provenance.py`, `runner.py`: implemented harness-neutral arm mapping
+    (`benchmark-foundation` 4.5, design D6) for all five adapters (`claude-code`,
+    `codex`, `opencode`, `omp`, `hermes`) plus optional `announce_text` /
+    `announce.md` toolkit announcement folding (`4.6a` code side), leaving
+    `stock` runs unchanged and recording placement/announcement in
+    `fitting_room.json` (`tests/test_arms.py`). Fixed `PinnedInstall.install()`
+    to call `super().exec_as_agent()` so arm setup never wraps version checks.
+  - `src/fitting_room/tasks/validate.py` & `fr task validate`
+    (`external-task-track` 5.2): checks `noop`, `oracle` (×5), additional
+    `solution/` variants (`alternative`, `near-miss`, `pristine`, `historical`),
+    `tests/upstream-smoke.sh`, and `leak-probe` against `[metadata.validation]`
+    (scalar or per-sub-score tables), writing `validation/<repo>/<task>/report.md`
+    (`tests/test_task_validate.py`).
+  - Updated `docs/scoring.md`, `docs/external-tasks/README.md`, and
+    `.agents/skills/evals-from-sessions/UPSTREAM.md` (`external-task-track` 5.3);
+    filed `benchmark-foundation` 9.3 follow-up beads (`fitting-room-wa7`,
+    `fitting-room-d9r`, `fitting-room-3u1`).
 - Completed bounded grounded-evaluator and deterministic task/verifier fixes
   (`fitting-room-vzn.5`, `fitting-room-vzn.6`, closing `fitting-room-vzn`):
   - `src/fitting_room/scoring/grounded.py`: recorded `baseline_source`

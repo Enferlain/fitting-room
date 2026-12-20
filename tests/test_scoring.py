@@ -85,6 +85,73 @@ def test_edit_after_last_test_and_no_edits(tmp_path):
     )
 
 
+def test_omp_and_hermes_failed_calls_and_turn_limit(tmp_path):
+    root = _root(tmp_path)
+    omp_trial = _trial(tmp_path, "t-omp", [_call("bash", command="ls")])
+    (omp_trial / "agent/opencode-v2.txt").unlink(missing_ok=True)
+    (omp_trial / "agent/pi.txt").write_text(
+        "\n".join(
+            [
+                json.dumps({"type": "tool_execution_end", "toolName": "bash", "isError": True}),
+                json.dumps({"type": "tool_execution_end", "toolName": "read", "isError": False}),
+                json.dumps(
+                    {
+                        "type": "message_end",
+                        "message": {"stopReason": "error", "errorMessage": "max turns reached"},
+                    }
+                ),
+            ]
+        )
+        + "\n"
+    )
+    omp_score = score_trial(omp_trial, root=root)
+    assert omp_score["tool_calls"]["failed"] == 1
+    assert omp_score["limits"]["turn_limit"] is True
+
+    hermes_trial = _trial(tmp_path, "t-hermes", [_call("bash", command="ls")])
+    (hermes_trial / "agent/hermes-session.jsonl").write_text(
+        json.dumps(
+            {
+                "end_reason": "max_turns_exceeded",
+                "messages": [
+                    {"role": "tool", "content": json.dumps({"error": "boom"})},
+                    {"role": "tool", "content": json.dumps({"exit_code": 2, "output": "fail"})},
+                    {"role": "tool", "content": json.dumps({"exit_code": 0, "output": "ok"})},
+                ],
+            }
+        )
+        + "\n"
+    )
+    hermes_score = score_trial(hermes_trial, root=root)
+    assert hermes_score["tool_calls"]["failed"] == 2
+    assert hermes_score["limits"]["turn_limit"] is True
+
+    # Empty Hermes session stays None (unknown), never 0 / False
+    empty_trial = _trial(tmp_path, "t-hermes-empty", [_call("bash", command="ls")])
+    (empty_trial / "agent/hermes-session.jsonl").write_text("")
+    empty_score = score_trial(empty_trial, root=root)
+    assert empty_score["tool_calls"]["failed"] is None
+    assert empty_score["limits"]["turn_limit"] is None
+
+
+def test_repeat_rounds_orders_chronologically():
+    scores = [
+        {
+            "trial": "demo__zzz",
+            "started_at": "2026-12-19T10:00:00Z",
+            "task": {"name": "demo", "version": "1.0.0"},
+            "correctness": {"status": "fail"},
+        },
+        {
+            "trial": "demo__aaa",
+            "started_at": "2026-12-19T11:00:00Z",
+            "task": {"name": "demo", "version": "1.0.0"},
+            "correctness": {"status": "pass"},
+        },
+    ]
+    assert repeat_rounds(scores) == [0.0, 1.0]
+
+
 def test_toolkit_shell_beads_and_unused_item(tmp_path):
     root = _root(tmp_path)
     calls = [
@@ -123,14 +190,23 @@ def test_native_failures_provider_and_priced_cost(tmp_path):
 def test_turn_limit_detection_and_report_column(tmp_path):
     root = _root(tmp_path)
     # No native log -> unknown (None).
-    assert score_trial(_trial(tmp_path, "tl0", [_call("bash", command="x")]), root=root)["limits"]["turn_limit"] is None
+    assert (
+        score_trial(_trial(tmp_path, "tl0", [_call("bash", command="x")]), root=root)["limits"][
+            "turn_limit"
+        ]
+        is None
+    )
     # Clean OpenCode log -> False.
-    clean = score_trial(_trial(tmp_path, "tl1", [_call("bash", command="x")], native="{}\n"), root=root)
+    clean = score_trial(
+        _trial(tmp_path, "tl1", [_call("bash", command="x")], native="{}\n"), root=root
+    )
     assert clean["limits"]["turn_limit"] is False
     # OpenCode turn limit -> True.
     hit = score_trial(
         _trial(
-            tmp_path, "tl2", [_call("bash", command="x")],
+            tmp_path,
+            "tl2",
+            [_call("bash", command="x")],
             native=json.dumps({"type": "error", "error": "reached max turns"}) + "\n",
         ),
         root=root,

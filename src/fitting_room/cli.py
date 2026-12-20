@@ -422,6 +422,56 @@ def task_leak_probe(
     typer.echo("clean")
 
 
+@task_app.command("validate")
+def task_validate(
+    task_dir: Path = typer.Argument(..., help="Task directory (contains task.toml)"),
+    report: Path = typer.Option(None, help="Output report.md path"),
+    oracle_repeats: int = typer.Option(5, "--oracle-repeats", help="Oracle control repeats"),
+    results_dir: Path = typer.Option(None, help="Existing Harbor results dir holding control trials"),
+) -> None:
+    """Validate task control outcomes (noop, oracle x5, variants, smoke, leak probe)."""
+    import json
+
+    from fitting_room.tasks.validate import ControlOutcome, validate_task
+
+    def _from_results(tdir: Path, variant: str) -> ControlOutcome:
+        if results_dir is None or not results_dir.is_dir():
+            return ControlOutcome(
+                reward=None,
+                detail="pass --results-dir with recorded control trials to evaluate",
+            )
+        candidates = sorted(
+            p.parent
+            for p in results_dir.rglob("result.json")
+            if p.parent.parent.name in {variant, f"test-{variant}"}
+            and p.parent.name.startswith(f"{tdir.name}__")
+        )
+        if not candidates:
+            return ControlOutcome(reward=None, detail=f"no {variant} trial found under {results_dir}")
+        trial = candidates[-1]
+        data = json.loads((trial / "result.json").read_text(encoding="utf-8"))
+        rewards = ((data.get("verifier_result") or {}).get("rewards")) or {}
+        sub = {k: float(v) for k, v in rewards.items() if isinstance(v, int | float) and k != "reward"}
+        scores_file = trial / "verifier/scores.json"
+        if scores_file.is_file():
+            try:
+                raw_scores = json.loads(scores_file.read_text(encoding="utf-8"))
+                for k, v in raw_scores.items():
+                    if isinstance(v, int | float):
+                        sub[k] = float(v)
+            except ValueError:
+                pass
+        reward = float(rewards["reward"]) if isinstance(rewards.get("reward"), int | float) else None
+        return ControlOutcome(reward=reward, sub_scores=sub, detail=trial.name)
+
+    out_path = report or (Path("validation") / task_dir.parent.name / task_dir.name / "report.md")
+    rep = validate_task(task_dir, runner=_from_results, oracle_repeats=oracle_repeats, report_path=out_path)
+    typer.echo(rep.to_markdown(), nl=False)
+    typer.echo(f"report: {out_path}")
+    if not rep.passed:
+        raise typer.Exit(1)
+
+
 @task_app.command("check")
 def task_check(
     task_dir: Path = typer.Argument(..., help="Task directory (contains task.toml)"),

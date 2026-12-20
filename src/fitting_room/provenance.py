@@ -45,6 +45,9 @@ def task_version(task_dir: Path) -> str | None:
 
 
 def build_sidecar(run: RunConfig, root: ConfigRoot, task_dir: Path, campaign: str) -> dict:
+    from fitting_room.arms import load_arm
+    from fitting_room.toolkits import load_toolkit
+
     serving = None
     if run.serving_profile:
         profile = root.serving / f"{run.serving_profile}.yaml"
@@ -53,12 +56,23 @@ def build_sidecar(run: RunConfig, root: ConfigRoot, task_dir: Path, campaign: st
             "digest": digest_path(profile),
             "content": profile.read_text() if profile.is_file() else None,
         }
+    toolkit = (
+        load_toolkit(root.toolkits, run.toolkit) if (root.toolkits / run.toolkit).exists() else None
+    )
+    arm = load_arm(root.arms, run.arm, toolkit=toolkit)
+    arm_info: dict = {
+        "name": run.arm,
+        "digest": arm.digest() if not arm.is_empty else digest_path(root.arms / run.arm),
+    }
+    if not arm.is_empty:
+        arm_info["placement"] = arm.placement_for(run.harness)
+        arm_info["announce_applied"] = arm.announce_applied
     return {
         "schema": SIDECAR_SCHEMA,
         "fitting_room_version": __version__,
         "campaign": campaign,
         "run": run.model_dump(),
-        "arm": {"name": run.arm, "digest": digest_path(root.arms / run.arm)},
+        "arm": arm_info,
         "toolkit": {"name": run.toolkit, "digest": digest_path(root.toolkits / run.toolkit)},
         "serving_profile": serving,
         "task": {"path": str(task_dir), "version": task_version(task_dir)},

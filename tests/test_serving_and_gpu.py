@@ -1,12 +1,18 @@
 import json
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 from typer.testing import CliRunner
 
 from fitting_room.cli import app
-from fitting_room.config import Campaign, CampaignConfig, ConfigRoot, GpuPlan, RunConfig, TaskSelector
+from fitting_room.config import (
+    Campaign,
+    CampaignConfig,
+    ConfigRoot,
+    GpuPlan,
+    RunConfig,
+    TaskSelector,
+)
 from fitting_room.podman_host import check_task_gpu
 from fitting_room.runner import check_gpu_split, run_campaign
 from fitting_room.serving.launcher import profile_gpus, read_smoke, write_smoke

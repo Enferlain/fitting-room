@@ -143,10 +143,32 @@ def failed_calls(agent_dir: Path) -> int | None:
             if event.get("type") == "item.completed" and item.get("type") == "command_execution":
                 count += item.get("status") == "failed"
         return count
+    pi_log = agent_dir / "pi.txt"
+    if pi_log.is_file():
+        for line in pi_log.read_text(errors="replace").splitlines():
+            event = _loads(line)
+            if event.get("type") == "tool_execution_end" and event.get("isError") is True:
+                count += 1
+        return count
+    hermes_log = agent_dir / "hermes-session.jsonl"
+    if hermes_log.is_file():
+        text = hermes_log.read_text(errors="replace").strip()
+        if not text:
+            return None
+        session = _loads(text.splitlines()[0])
+        for msg in session.get("messages") or []:
+            if not isinstance(msg, dict) or msg.get("role") != "tool":
+                continue
+            payload = _loads(str(msg.get("content") or ""))
+            if payload.get("error"):
+                count += 1
+            elif isinstance(payload.get("exit_code"), int) and payload["exit_code"] != 0:
+                count += 1
+        return count
     return None
 
 
-TURN_LIMIT_PATTERN = re.compile(r"\b(max(?:imum)?[ _-]?turns?|turn[ _-]?limit|step[ _-]?limit)\b", re.I)
+TURN_LIMIT_PATTERN = re.compile(r"max(?:imum)?[ _-]?turns?|turn[ _-]?limit|step[ _-]?limit", re.I)
 
 
 def turn_limit_hit(agent_dir: Path, result: dict) -> bool | None:
@@ -176,6 +198,27 @@ def turn_limit_hit(agent_dir: Path, result: dict) -> bool | None:
             if event.get("type") == "turn.failed" and TURN_LIMIT_PATTERN.search(str(event)):
                 return True
         return False
+    pi_log = agent_dir / "pi.txt"
+    if pi_log.is_file():
+        for line in pi_log.read_text(errors="replace").splitlines():
+            event = _loads(line)
+            msg = event.get("message") or {}
+            if (
+                event.get("type") == "message_end"
+                and isinstance(msg, dict)
+                and msg.get("stopReason") == "error"
+                and TURN_LIMIT_PATTERN.search(str(msg.get("errorMessage") or ""))
+            ):
+                return True
+        return False
+    hermes_log = agent_dir / "hermes-session.jsonl"
+    if hermes_log.is_file():
+        text = hermes_log.read_text(errors="replace").strip()
+        if not text:
+            return None
+        session = _loads(text.splitlines()[0])
+        end_reason = str(session.get("end_reason") or "")
+        return bool(TURN_LIMIT_PATTERN.search(end_reason))
     return None
 
 
@@ -279,6 +322,7 @@ def score_trial(trial: Path, *, root: Path = ROOT) -> dict:
     return {
         "schema": SCORES_SCHEMA,
         "trial": trial.name,
+        "started_at": result.get("started_at"),
         "campaign": sidecar.get("campaign"),
         "run": run.get("name") or trial.parent.name,
         # What defines a configuration; reports group on this, not on run names.

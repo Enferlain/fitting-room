@@ -26,8 +26,8 @@
 ## 5. Verifier and validation controls
 
 - [x] 5.1 Implement the claim-ledger verifier contract (design D4: `claims.json`, `claim_threshold`, malformed-answer handling) and C13's `scores.json` with behavior and review sub-scores. Verify with unit tests: full, partial (42/49 → reward 0), missing answer and malformed answer. (Done: `src/fitting_room/tasks/claims.py`, threshold via `[verifier.env] CLAIM_THRESHOLD`; C13's test.sh writes `scores.json` and needs both scores; tests/test_claims.py.)
-- [ ] 5.2 Add solution variants and the `test-solution` run config (design D5), plus `fr task validate` producing `report.md` with no-op, oracle ×5, alternative, near-miss, pristine/historical (where applicable), upstream smoke and leak probe rows, each checked against the expected outcomes in `task.toml`. Verify on a toy external task that a deliberately wrong expected outcome fails validation.
-- [ ] 5.3 Update the `evals-from-sessions` skill's `UPSTREAM.md` local changes and the task-authoring notes in `docs/` to describe the external source, claim grading and the pristine-restore labelling. Verify that the documented `fr task validate` command runs as written on the toy task.
+- [x] 5.2 Add solution variants and the `test-solution` run config (design D5), plus `fr task validate` producing `report.md` with no-op, oracle ×5, alternative, near-miss, pristine/historical (where applicable), upstream smoke and leak probe rows, each checked against the expected outcomes in `task.toml`. Verify on a toy external task that a deliberately wrong expected outcome fails validation. (Done: `src/fitting_room/tasks/validate.py`, `fr task validate`, `tests/test_task_validate.py`.)
+- [x] 5.3 Update the `evals-from-sessions` skill's `UPSTREAM.md` local changes and the task-authoring notes in `docs/` to describe the external source, claim grading and the pristine-restore labelling. Verify that the documented `fr task validate` command runs as written on the toy task. (Done: updated `.agents/skills/evals-from-sessions/UPSTREAM.md` and `docs/external-tasks/README.md`.)
 
 ## 6. Port batch 01
 

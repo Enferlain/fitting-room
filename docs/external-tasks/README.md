@@ -64,6 +64,7 @@ A ported task lives in `tasks/external/<id>-<slug>/`. Git tracks its shell:
 | `fr task materialize --write-digests <task>` | Records `digests.sha256` from the snapshot instead. Use it once, after checking the files against the batch-01 `staging.json` digests. |
 | `fr task hydrate <task>` | Copies `tests/` and `solution/` from `work/domain-tasks/private/<id>/` (`FR_PRIVATE_DIR` overrides). |
 | `fr task leak-probe <task>` | Collects strings from the private answer files (expected, oracle, near-miss, alternative) that the public upstream source lacks. It then searches the snapshot, including `visible/`, for them and for files named like those answer files. `--strings-out` writes the strings for the skill's `leak-probe.sh`, which also checks git history. |
+| `fr task validate <task> [--results-dir DIR]` | Checks `noop`, `oracle` (×5), additional variants (`alternative`, `near-miss`, `pristine`, `historical`), `tests/upstream-smoke.sh`, and `leak-probe` against `[metadata.validation]` in `task.toml`, writing `validation/<repo>/<task>/report.md`. Supports both scalar rewards and per-sub-score tables (e.g. `pristine = { behavior = 1, review = 0 }`). |
 
 ## Environments
 

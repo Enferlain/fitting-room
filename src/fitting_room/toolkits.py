@@ -58,6 +58,7 @@ class Toolkit:
     path: Path
     store: dict[str, str] = field(default_factory=dict)
     announce: bool = False
+    announce_text: str = ""
     items: list[Item] = field(default_factory=list)
 
     def store_digest(self) -> str | None:
@@ -104,11 +105,16 @@ def load_toolkit(toolkits_dir: Path, name: str) -> Toolkit:
         raise ValueError(f"toolkit {name}: [store] accepts pinned bd and openspec versions")
     if "dockerfile_append" in cfg:
         raise ValueError(f"toolkit {name}: replace dockerfile_append with [store] pins")
+    announce_text = str(cfg.get("announce_text") or "")
+    announce_file = path / "announce.md"
+    if not announce_text and announce_file.is_file():
+        announce_text = announce_file.read_text(encoding="utf-8")
     return Toolkit(
         name=name,
         path=path,
         store=store,
         announce=bool(cfg.get("announce", False)),
+        announce_text=announce_text,
         items=items,
     )
 

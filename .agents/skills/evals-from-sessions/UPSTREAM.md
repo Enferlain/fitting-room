@@ -46,3 +46,9 @@ Made on 2026-11-19 (task 7.2, design D12 plus user decisions of 2026-11-18):
   one-trial campaign through `fr run`.
 - 2026-12-03: the template's `[agent] timeout_sec` is a 4-hour hang guard. Agent time is
   recorded per trial and never graded, so a long run is not a failure.
+- 2026-12-20 (`external-task-track` 5.3): added support for upstream-sourced external tasks
+  (`source = "upstream"`, `manifest.txt`, `visible/`, `digests.sha256`, `fr task hydrate`,
+  `fr task leak-probe`), claim-ledger grading (`src/fitting_room/tasks/claims.py`,
+  `[verifier.env] CLAIM_THRESHOLD`, `claims.json` / `scores.json` sub-scores),
+  pristine-restore control labelling (`[metadata.validation]`), and `fr task validate`
+  (`validation/<repo>/<task>/report.md`).

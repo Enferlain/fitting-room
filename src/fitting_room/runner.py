@@ -209,6 +209,7 @@ def build_job_config(
     agent: AgentSpec,
     extra_compose: list[Path] | None = None,
     toolkit: Toolkit | None = None,
+    arm: object | None = None,
     *,
     agent_timeout_multiplier: float | None = None,
     podman_options: dict,
@@ -220,6 +221,21 @@ def build_job_config(
             job_agent["mcp_servers"] = servers
         if skills := toolkit.skill_dirs():
             job_agent["skills"] = skills
+    if (
+        arm is not None
+        and agent.name not in ("oracle", "nop")
+        and not getattr(arm, "is_empty", True)
+    ):
+        from fitting_room.arms import arm_env_vars
+
+        env = dict(job_agent.get("env") or {})
+        env.update(arm_env_vars(arm))  # type: ignore[arg-type]
+        if env:
+            job_agent["env"] = env
+        if run.harness == "claude-code" and getattr(arm, "system_append", ""):
+            kwargs = dict(job_agent.get("kwargs") or {})
+            kwargs["append_system_prompt"] = arm.system_append  # type: ignore[attr-defined]
+            job_agent["kwargs"] = kwargs
     cfg = {
         "job_name": run.name,
         "jobs_dir": str(jobs_dir),
@@ -310,9 +326,7 @@ def check_gpu_split(campaign: Campaign, root: ConfigRoot, needs_gpu: bool) -> No
     serving_gpu = campaign.config.gpu.serving_gpu
     task_gpu = campaign.config.gpu.task_gpu
     if serving_gpu and task_gpu and serving_gpu.lower() == task_gpu.lower():
-        raise StoreError(
-            f"Campaign [gpu] serving_gpu and task_gpu must differ ({task_gpu})"
-        )
+        raise StoreError(f"Campaign [gpu] serving_gpu and task_gpu must differ ({task_gpu})")
     if task_gpu:
         from fitting_room.serving.launcher import profile_gpus
 
@@ -448,7 +462,10 @@ def run_campaign(
         out_dir.mkdir(parents=True, exist_ok=False)
         results = []
         for run in active_runs:
+            from fitting_room.arms import load_arm
+
             toolkit = toolkits[run.name]
+            arm = load_arm(root.arms, run.arm, toolkit=toolkit)
             options = podman_jobs[run.name]
             job_dir = out_dir / run.name
             job_dir.mkdir()
@@ -467,6 +484,7 @@ def run_campaign(
                 spec,
                 extra_compose=overlays or None,
                 toolkit=toolkit,
+                arm=arm,
                 agent_timeout_multiplier=campaign.config.agent_timeout_multiplier,
                 podman_options=options,
                 n_concurrent_trials=concurrent_trials(run, campaign.config.n_concurrent_trials),
