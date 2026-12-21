@@ -1,8 +1,10 @@
 # Last untried active task: GPU task on RTX 3080 (GPU 1; 4 GB VRAM required).
+# Switched to codex-qwen4-stock after opencode-v2 hung in background_wait on pytest -n 4.
 name = "queue-strided-gpu"
-runs = ["oc-qwen4-stock"]
+runs = ["codex-qwen4-stock"]
 repeats = 1
 n_concurrent_trials = 1
+agent_timeout_multiplier = 0.25  # 1h cap (task default 4h)
 
 [tasks]
 include = ["tasks/pytortch-backend-experiments/strided-output-disjointness"]

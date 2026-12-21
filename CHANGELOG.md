@@ -42,9 +42,12 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
   containers and config) and killed hung `queue-strided-gpu`
   (`strided-output-disjointness__cwjRtN4`, `oc-qwen4-stock`): after finishing
   GPU-independent work at 22:37 UTC, the agent entered `background_wait` on
-  `pytest -q -n 4 cubecl_torch/testing`, which deadlocked on a CUDA
-  transcendental worker (0% GPU). Note: the agent also reported both host GPUs
-  were visible via `nvidia-smi` inside the container.
+  `pytest -q -n 4 cubecl_torch/testing`, which deadlocked in a CUDA
+  transcendental worker (0% GPU, ~3.1 GB VRAM held). Verified in a throwaway
+  `fr-base/cpu:1` container that PyTorch/CUDA isolation is intact
+  (`device_count = 1`, `NVIDIA GeForce RTX 3080`); both GPUs appearing in
+  `nvidia-smi` is a WSL2 `/dev/dxg` NVML quirk (`nvidia-smi` ignores
+  `CUDA_VISIBLE_DEVICES`, which remains soft isolation).
 - Completed overnight `cross-harness-qwen4` campaign (26/26 trials, **0 infra
   errors, 0 timeouts**; `codex` 0.163.0 + `hermes` 2026.9.24 ×
   `local/strata/qwen4`, 7 external batch-01 + 6 personal CPU tasks; report in
