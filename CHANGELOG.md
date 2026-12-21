@@ -4,6 +4,47 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-21
 
+- Fixed `C35-pytorch-rowselect-op` verifier mock brittleness (gitignored
+  `tasks/external/C35-pytorch-rowselect-op/tests/verify.py`, synced to
+  `validation/.../controls/*/tests/verify.py`):
+  - All three `strata/qwen4` harnesses (`opencode`, `codex`, `hermes`) had
+    failed the original `patch.object(kernel, "select_rows")` assertion solely
+    because they wrote `from .kernel import select_rows as ...` (matching the
+    starter `rowselect/op.py`).
+  - Preloading `rowselect.kernel` with a counting spy before `rowselect.op`
+    executes checks delegation independently of import style. Re-verified in
+    the pinned `pytorch-custom-op` venv: `noop` `0`, `oracle` `1`,
+    `alternative` `1`, `near-miss` `0`, `opencode` `1`, `codex` `1`, `hermes`
+    `1`. Historical trial `result.json` files were left untouched.
+- Added Codex `apply_patch` (`*** Begin Patch` / `Add` / `Update` / `Delete` /
+  `Move`) and shell `cat >`/`>>` heredoc parsing to
+  `src/fitting_room/scoring/grounded.py` and `src/fitting_room/scoring/trial.py`
+  (unit tests in `tests/test_grounded.py` and `tests/test_scoring.py`):
+  - Force-rescoring `codex-qwen4-stock` moved `Verified before finishing` from
+    `–` to **`22%`** (`compact-late-follow` and `label-busy-port` both `True`;
+    `/tmp/` and `/dev/` heredocs are excluded so scratch probes don't count as
+    repo edits).
+  - Dry-run reconstruction recovered `changes.patch` / deliverable files for
+    previously `trace_only` Codex trials (`compact-late-follow` 18,352 B,
+    `label-busy-port` 5,058 B, `C35` 874 B, `optimizer-gil-transition`
+    `answer.json`).
+- Completed `external-task-track` `7.3` coverage grid and housekeeping:
+  - `fr tasks grid --min 2`: **51 internal, 24 live external** (7 dropped/lead
+    not counted; 48/75 rely on answer or judge grading; 0 domains without
+    internal tasks). Gaps with external fillers meeting fill rule:
+    `compiler-ir / design` (`C09`, probed/reserve) and `build-tooling / review`
+    (`C07`, probed/reserve; `C13` already ported). Already-ported fillers: `C04`,
+    `C13`, `C37`, `C45`, `C48`.
+  - Filed `fitting-room-841.4` (`C06`), `.5` (`C08`), `.6` (`C36`), `.7`
+    (`C09`), `.8` (`C07`); `C17`/`C38` already tracked in `841.1`. Closed
+    `fitting-room-kap.36` (superseded by `fr eval` / `fitting-room-vzn`).
+- Cancelled `external-batch01-glm` (GLM out of usage; removed orphaned
+  containers and config) and killed hung `queue-strided-gpu`
+  (`strided-output-disjointness__cwjRtN4`, `oc-qwen4-stock`): after finishing
+  GPU-independent work at 22:37 UTC, the agent entered `background_wait` on
+  `pytest -q -n 4 cubecl_torch/testing`, which deadlocked on a CUDA
+  transcendental worker (0% GPU). Note: the agent also reported both host GPUs
+  were visible via `nvidia-smi` inside the container.
 - Completed overnight `cross-harness-qwen4` campaign (26/26 trials, **0 infra
   errors, 0 timeouts**; `codex` 0.163.0 + `hermes` 2026.9.24 ×
   `local/strata/qwen4`, 7 external batch-01 + 6 personal CPU tasks; report in

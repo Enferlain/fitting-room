@@ -29,6 +29,7 @@ from fitting_room.scoring.judge import (
     JudgeError,
     load_setup,
 )
+from fitting_room.scoring.trial import SHELL_TOOLS, command_of
 
 SCHEMA_VERSION = 2
 
@@ -190,9 +191,15 @@ def _copy_repo_readonly(src_repo: Path, dst_repo: Path) -> None:
     )
 
 
-def _normalize_repo_rel(raw_path: str, repo_name: str) -> str | None:
+def _normalize_repo_rel(raw_path: str, repo_name: str, cwd: str = "") -> str | None:
     if not raw_path:
         return None
+    raw_path = raw_path.strip("'\"")
+    if raw_path.startswith(("/tmp/", "/dev/")):
+        return None
+    if not raw_path.startswith("/") and cwd:
+        base = cwd.rstrip("/")
+        raw_path = f"{base}/{raw_path}"
     for prefix in (f"/work/{repo_name}/", "/work/"):
         if raw_path.startswith(prefix):
             rel = raw_path[len(prefix) :]
@@ -202,6 +209,141 @@ def _normalize_repo_rel(raw_path: str, repo_name: str) -> str | None:
     if raw_path.startswith("/tmp/"):
         return None
     return raw_path.lstrip("/")
+
+
+_CD_PREFIX_RE = re.compile(r"^\s*cd\s+['\"]?([^'\"&;\n]+)['\"]?\s*(?:&&|;)")
+_CODEX_PATCH_BLOCK_RE = re.compile(
+    r"\*\*\* Begin Patch\s*\n(.*?)(?:\n\*\*\* End Patch|$)", re.DOTALL
+)
+_SHELL_CAT_HEREDOC_RE = re.compile(
+    r"\bcat\s*(?P<op>>>?)\s*['\"]?(?P<target>[^\s<'\"|;&]+)['\"]?\s*<<-?\s*['\"]?(?P<eof>[A-Za-z0-9_]+)['\"]?\n(?P<body>.*?)\n(?P=eof)(?:\n|$)",
+    re.DOTALL,
+)
+
+
+def _load_tracked(
+    rel: str, repo_dir: Path, files: dict[str, str], originals: dict[str, str]
+) -> str:
+    if rel not in files:
+        src = repo_dir / rel
+        orig = src.read_text(encoding="utf-8", errors="replace") if src.is_file() else ""
+        originals[rel] = orig
+        files[rel] = orig
+    return files[rel]
+
+
+def _apply_codex_hunks(content: str, hunk_lines: list[str]) -> str:
+    hunks: list[list[str]] = []
+    cur: list[str] | None = None
+    for line in hunk_lines:
+        if line.startswith("@@"):
+            if cur is not None:
+                hunks.append(cur)
+            cur = []
+        elif line == "*** End of File":
+            continue
+        elif cur is not None and line[:1] in (" ", "-", "+"):
+            cur.append(line)
+        elif cur is None and line[:1] in (" ", "-", "+"):
+            cur = [line]
+    if cur:
+        hunks.append(cur)
+
+    updated = content
+    for hunk in hunks:
+        old_lines = [ln[1:] for ln in hunk if ln[:1] in (" ", "-")]
+        new_lines = [ln[1:] for ln in hunk if ln[:1] in (" ", "+")]
+        old_text = "\n".join(old_lines) + ("\n" if old_lines else "")
+        new_text = "\n".join(new_lines) + ("\n" if new_lines else "")
+        if not old_lines:
+            updated = updated + new_text
+        elif old_text in updated:
+            updated = updated.replace(old_text, new_text, 1)
+        else:
+            old_no_nl = "\n".join(old_lines)
+            new_no_nl = "\n".join(new_lines)
+            if old_no_nl in updated:
+                updated = updated.replace(old_no_nl, new_no_nl, 1)
+    return updated
+
+
+def _apply_codex_patch_block(
+    patch_body: str,
+    cwd: str,
+    repo_name: str,
+    repo_dir: Path,
+    files: dict[str, str],
+    originals: dict[str, str],
+    new_files: dict[str, str],
+) -> None:
+    lines = patch_body.splitlines()
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if line.startswith("*** Add File: "):
+            rel = _normalize_repo_rel(line[len("*** Add File: ") :].strip(), repo_name, cwd)
+            i += 1
+            body_lines: list[str] = []
+            while i < len(lines) and not lines[i].startswith("*** "):
+                if lines[i].startswith("+"):
+                    body_lines.append(lines[i][1:])
+                i += 1
+            if rel:
+                content = "\n".join(body_lines) + ("\n" if body_lines else "")
+                if (repo_dir / rel).is_file() or rel in files:
+                    _load_tracked(rel, repo_dir, files, originals)
+                    files[rel] = content
+                else:
+                    new_files[rel] = content
+            continue
+        if line.startswith("*** Delete File: "):
+            rel = _normalize_repo_rel(line[len("*** Delete File: ") :].strip(), repo_name, cwd)
+            i += 1
+            if rel:
+                if rel in new_files:
+                    new_files.pop(rel, None)
+                if (repo_dir / rel).is_file() or rel in files:
+                    _load_tracked(rel, repo_dir, files, originals)
+                    files[rel] = ""
+            continue
+        if line.startswith("*** Update File: "):
+            rel = _normalize_repo_rel(line[len("*** Update File: ") :].strip(), repo_name, cwd)
+            move_rel: str | None = None
+            i += 1
+            if i < len(lines) and lines[i].startswith("*** Move to: "):
+                move_rel = _normalize_repo_rel(
+                    lines[i][len("*** Move to: ") :].strip(), repo_name, cwd
+                )
+                i += 1
+            hunk_lines: list[str] = []
+            while i < len(lines) and (
+                not lines[i].startswith("*** ") or lines[i] == "*** End of File"
+            ):
+                hunk_lines.append(lines[i])
+                i += 1
+            if not rel:
+                continue
+            if rel in new_files and rel not in files:
+                updated = _apply_codex_hunks(new_files[rel], hunk_lines)
+                if move_rel and move_rel != rel:
+                    new_files.pop(rel, None)
+                    new_files[move_rel] = updated
+                else:
+                    new_files[rel] = updated
+            else:
+                cur = _load_tracked(rel, repo_dir, files, originals)
+                updated = _apply_codex_hunks(cur, hunk_lines)
+                if move_rel and move_rel != rel:
+                    files[rel] = ""
+                    if (repo_dir / move_rel).is_file() or move_rel in files:
+                        _load_tracked(move_rel, repo_dir, files, originals)
+                        files[move_rel] = updated
+                    else:
+                        new_files[move_rel] = updated
+                else:
+                    files[rel] = updated
+            continue
+        i += 1
 
 
 def _extract_trajectory_artifacts(
@@ -287,6 +429,29 @@ def _extract_trajectory_artifacts(
                     files[rel] = content
                 else:
                     new_files[rel] = content
+            elif fn.lower() in SHELL_TOOLS and not failed_edit:
+                cmd = command_of(tc) or ""
+                if not cmd:
+                    continue
+                cd_m = _CD_PREFIX_RE.match(cmd)
+                cwd = cd_m.group(1).strip() if cd_m else ""
+                for pm in _CODEX_PATCH_BLOCK_RE.finditer(cmd):
+                    _apply_codex_patch_block(
+                        pm.group(1), cwd, repo_name, repo_dir, files, originals, new_files
+                    )
+                for hm in _SHELL_CAT_HEREDOC_RE.finditer(cmd):
+                    rel = _normalize_repo_rel(hm.group("target"), repo_name, cwd)
+                    if not rel:
+                        continue
+                    body = hm.group("body") + "\n"
+                    op = hm.group("op")
+                    if (repo_dir / rel).is_file() or rel in files:
+                        cur = _load_tracked(rel, repo_dir, files, originals)
+                        files[rel] = (cur + body) if op == ">>" else body
+                    elif op == ">>" and rel in new_files:
+                        new_files[rel] = new_files[rel] + body
+                    else:
+                        new_files[rel] = body
 
     if trace_lines:
         (out_dir / "tool_trace.txt").write_text("\n".join(trace_lines), encoding="utf-8")

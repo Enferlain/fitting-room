@@ -72,6 +72,67 @@ def _make_trial(root: Path, trial_name: str = "demo-task__abc1234") -> Path:
     return trial
 
 
+def test_extract_trial_attempt_parses_codex_apply_patch_and_heredoc(tmp_path: Path) -> None:
+    task_dir = _make_task(tmp_path, "codex-task")
+    trial = tmp_path / "results" / "run1" / "ts" / "codex-qwen4" / "codex-task__xyz9999"
+    (trial / "verifier").mkdir(parents=True)
+    (trial / "agent").mkdir(parents=True)
+    traj = {
+        "steps": [
+            {
+                "step_id": 1,
+                "source": "agent",
+                "message": "Done.",
+                "tool_calls": [
+                    {
+                        "tool_call_id": "c1",
+                        "function_name": "exec_command",
+                        "arguments": {
+                            "cmd": (
+                                "cd /work/myrepo && apply_patch <<'EOF'\n"
+                                "*** Begin Patch\n"
+                                "*** Update File: app.py\n"
+                                "@@\n"
+                                " def greet():\n"
+                                "-    return 'hi'\n"
+                                "+    return 'hello'\n"
+                                "*** Add File: notes.md\n"
+                                "+# Notes\n"
+                                "+Updated.\n"
+                                "*** End Patch\n"
+                                "EOF\n"
+                            )
+                        },
+                    },
+                    {
+                        "tool_call_id": "c2",
+                        "function_name": "exec_command",
+                        "arguments": {
+                            "cmd": "cd /work/myrepo && cat > summary.txt <<'EOF'\nAll set.\nEOF\n"
+                        },
+                    },
+                ],
+                "observation": {
+                    "results": [
+                        {"source_call_id": "c1", "content": "Success."},
+                        {"source_call_id": "c2", "content": ""},
+                    ]
+                },
+            }
+        ]
+    }
+    (trial / "agent" / "trajectory.json").write_text(json.dumps(traj))
+    out = tmp_path / "attempt_codex"
+    ok, source = extract_trial_attempt(trial, task_dir / "environment/repo", out)
+    assert ok
+    assert source == "trajectory_reconstructed"
+    patch = (out / "changes.patch").read_text()
+    assert "-    return 'hi'" in patch
+    assert "+    return 'hello'" in patch
+    assert (out / "notes.md").read_text() == "# Notes\nUpdated.\n"
+    assert (out / "summary.txt").read_text() == "All set.\n"
+
+
 def test_extract_trial_attempt_reconstructs_diff_and_marks_source(tmp_path: Path) -> None:
     task_dir = _make_task(tmp_path)
     trial = _make_trial(tmp_path)

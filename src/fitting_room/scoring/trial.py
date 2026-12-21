@@ -72,8 +72,24 @@ def command_of(call: dict) -> str | None:
     return None
 
 
+_CODEX_PATCH_RE = re.compile(r"\*\*\* Begin Patch\b")
+_SHELL_HEREDOC_RE = re.compile(
+    r"\bcat\s*>{1,2}\s*['\"]?([^\s<'\"|;&]+)['\"]?\s*<<-?\s*['\"]?[A-Za-z0-9_]+['\"]?"
+)
+
+
 def is_edit(call: dict) -> bool:
-    return call.get("function_name", "").lower().replace("-", "_") in EDIT_TOOLS
+    if call.get("function_name", "").lower().replace("-", "_") in EDIT_TOOLS:
+        return True
+    command = command_of(call)
+    if not command:
+        return False
+    if _CODEX_PATCH_RE.search(command):
+        return True
+    for match in _SHELL_HEREDOC_RE.finditer(command):
+        if not match.group(1).startswith(("/tmp/", "/dev/")):
+            return True
+    return False
 
 
 def tool_calls(trajectory: dict | None) -> list[tuple[int, dict]]:

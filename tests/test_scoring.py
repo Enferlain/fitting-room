@@ -73,6 +73,31 @@ def test_repeated_calls_tests_after_edit_and_local_cost(tmp_path):
     assert scores["toolkit"] is None
 
 
+def test_codex_apply_patch_and_heredoc_count_as_edits(tmp_path):
+    root = _root(tmp_path)
+    calls = [
+        _call(
+            "exec_command",
+            cmd="cd /work/repo && apply_patch <<'EOF'\n*** Begin Patch\n*** Update File: a.py\n@@\n-x\n+y\n*** End Patch\nEOF",
+        ),
+        _call("exec_command", cmd="pytest -q"),
+    ]
+    assert score_trial(_trial(tmp_path, "tc1", calls), root=root)["verified_before_finishing"] is True
+    # Scratch /tmp heredoc should not invalidate a prior test run.
+    calls2 = [
+        _call("exec_command", cmd="cat > /tmp/probe.py <<'EOF'\nprint(1)\nEOF"),
+        _call("exec_command", cmd="pytest -q"),
+        _call("exec_command", cmd="cat > /tmp/probe2.py <<'EOF'\nprint(2)\nEOF"),
+    ]
+    assert score_trial(_trial(tmp_path, "tc2", calls2), root=root)["verified_before_finishing"] is None
+    # Repo heredoc after last test counts as an unverified edit.
+    calls3 = [
+        _call("exec_command", cmd="pytest -q"),
+        _call("exec_command", cmd="cat > /work/repo/answer.md <<'EOF'\nhi\nEOF"),
+    ]
+    assert score_trial(_trial(tmp_path, "tc3", calls3), root=root)["verified_before_finishing"] is False
+
+
 def test_edit_after_last_test_and_no_edits(tmp_path):
     root = _root(tmp_path)
     late = [_call("bash", command="cargo test"), _call("write", path="x.rs")]

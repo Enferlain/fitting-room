@@ -1,0 +1,11 @@
+# Last untried active task: GPU task on RTX 3080 (GPU 1; 4 GB VRAM required).
+name = "queue-strided-gpu"
+runs = ["oc-qwen4-stock"]
+repeats = 1
+n_concurrent_trials = 1
+
+[tasks]
+include = ["tasks/pytortch-backend-experiments/strided-output-disjointness"]
+
+[gpu]
+task_gpu = "GPU-510ddc27-95ac-c62f-d49b-242cc5183c72"
