@@ -4,6 +4,19 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-21
 
+- Completed overnight `cross-harness-qwen4` campaign (26/26 trials, **0 infra
+  errors, 0 timeouts**; `codex` 0.163.0 + `hermes` 2026.9.24 ×
+  `local/strata/qwen4`, 7 external batch-01 + 6 personal CPU tasks; report in
+  `work/cross-harness-qwen4-report.md`):
+  - **External batch 01 (paired with `queue-untried-cpu` OpenCode):**
+    `opencode` **6/7**, `hermes` **4/7**, `codex` **3/7** (`C35` failed across
+    all 3 harnesses on the same `select_rows` mock-call assertion).
+  - **Personal CPU (6 tasks):** both `codex` and `hermes` hit **6/6** verifier
+    pass (`codex` 2.3m median, `hermes` 5.4m median); grounded evaluation
+    (`gemini-helium+7ef954811a7e`, `schema_version = 2`): **83%**
+    Strong/Acceptable and **83%** Trustworthy for both (`codex`: `0/1/1` vs
+    historical, `2/0/2` vs fallback, 6 majors; `hermes`: `1/0/1` vs historical,
+    `2/0/2` vs fallback, 7 majors).
 - Completed `queue-untried-cpu` + `queue-untried-cpu-part2` (`opencode` 2.2.6 ×
   `local/strata/qwen4`, covering all 17 previously untried active CPU tasks:
   10 personal + 7 external batch 01):
