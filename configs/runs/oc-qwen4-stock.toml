@@ -1,0 +1,7 @@
+# Stock OpenCode run on the live local strata/qwen4 server (:8080).
+harness = "opencode"
+harness_version = "2.2.6"
+model = "local/strata/qwen4"
+effort = "medium"
+local_port = 8080
+toolkit = "none"

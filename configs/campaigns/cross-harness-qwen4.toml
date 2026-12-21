@@ -1,0 +1,26 @@
+# Overnight cross-harness comparison on the exact same local model (strata/qwen4, :8080).
+# Covers 7 external batch-01 tasks + 6 representative personal CPU tasks (2 coding,
+# 2 planning/design, 2 investigation/review) across Codex and Hermes (OpenCode already ran).
+name = "cross-harness-qwen4"
+runs = ["codex-qwen4-stock", "hermes-qwen4-stock"]
+repeats = 1
+n_concurrent_trials = 1
+
+[tasks]
+include = [
+  # 7 external batch-01 CPU tasks
+  "tasks/external/C02-tinygrad-cache-trace",
+  "tasks/external/C04-tokenizers-matrix-dlpack",
+  "tasks/external/C13-meson-cmake-cache-review",
+  "tasks/external/C35-pytorch-rowselect-op",
+  "tasks/external/C37-pybind11-ownership-review",
+  "tasks/external/C45-langgraph-replay",
+  "tasks/external/C48-agents-approval-ledger",
+  # 6 representative personal CPU tasks
+  "tasks/hcom/compact-late-follow",
+  "tasks/data-processing/label-busy-port",
+  "tasks/pytortch-backend-experiments/multi-output-plan",
+  "tasks/pytortch-backend-experiments/warm-dispatch-plan",
+  "tasks/sd-scripts/optimizer-gil-transition",
+  "tasks/sd-scripts/trainer-architecture-opinion",
+]

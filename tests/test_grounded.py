@@ -42,7 +42,9 @@ def _make_trial(root: Path, trial_name: str = "demo-task__abc1234") -> Path:
     trial = root / "results" / "run1" / "ts" / "oc-qwen4" / trial_name
     (trial / "verifier").mkdir(parents=True)
     (trial / "agent").mkdir(parents=True)
-    (trial / "result.json").write_text('{"verifier_result": {"rewards": {"reward": 1.0}}}\n')
+    (trial / "result.json").write_text(
+        '{"trial_name": "' + trial_name + '", "verifier_result": {"rewards": {"reward": 1.0}}}\n'
+    )
     (trial / "verifier" / "reward.txt").write_text("1\n")
     (trial / "verifier" / "test-stdout.txt").write_text("1 passed\n")
     traj = {
@@ -100,7 +102,9 @@ def test_extract_historical_baseline_distinguishes_sources(tmp_path: Path) -> No
     base = task_dir / "baseline"
     base.mkdir()
     (base / "answer.md").write_text("Verbatim historical answer.\n", encoding="utf-8")
-    (base / "context_notes.md").write_text("Original prompt had no citation rule.\n", encoding="utf-8")
+    (base / "context_notes.md").write_text(
+        "Original prompt had no citation rule.\n", encoding="utf-8"
+    )
     out2 = tmp_path / "hist2"
     ok2, bsrc2, notes2 = extract_historical_baseline(task_dir, out2)
     assert ok2 and bsrc2 == "historical"
@@ -184,7 +188,8 @@ def test_evaluate_trial_static_end_to_end_and_cache_invalidation(tmp_path: Path)
     (task_dir / "hindsight_notes.md").write_text("Check edge case X.\n", encoding="utf-8")
     assert eval_digest(judge, task_dir) != old_digest
 
-    # Discover skips oracle/nop and finds our trial
+    # Discover skips oracle/nop and job-level result.json without trial_name
+    (tmp_path / "results/run1/ts/oc-qwen4/result.json").write_text('{"job_name": "oc-qwen4"}\n')
     found = discover_trials([tmp_path / "results"])
     assert found == [trial.resolve()]
 

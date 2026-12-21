@@ -1,0 +1,29 @@
+# Sequential local queue across all 17 active CPU tasks with zero prior real trials
+# (10 personal + 7 external batch 01). Runs 1 trial at a time to stay light on resources.
+name = "queue-untried-cpu"
+runs = ["oc-qwen4-stock"]
+repeats = 1
+n_concurrent_trials = 1
+
+[tasks]
+include = [
+  # 10 personal CPU tasks
+  "tasks/data-processing/label-busy-port",
+  "tasks/pytortch-backend-experiments/float64-storage-plan",
+  "tasks/pytortch-backend-experiments/fp8-storage-plan",
+  "tasks/pytortch-backend-experiments/numerical-types-audit-plan",
+  "tasks/pytortch-backend-experiments/warm-dispatch-plan",
+  "tasks/sd-scripts/candidate-conformance",
+  "tasks/sd-scripts/resource-run-view",
+  "tasks/sd-scripts/responsive-ctrl-c",
+  "tasks/sd-scripts/worker-live-interaction",
+  "tasks/sd-scripts/xdsl-preparation-validation",
+  # 7 external CPU tasks (batch 01)
+  "tasks/external/C02-tinygrad-cache-trace",
+  "tasks/external/C04-tokenizers-matrix-dlpack",
+  "tasks/external/C13-meson-cmake-cache-review",
+  "tasks/external/C35-pytorch-rowselect-op",
+  "tasks/external/C37-pybind11-ownership-review",
+  "tasks/external/C45-langgraph-replay",
+  "tasks/external/C48-agents-approval-ledger",
+]

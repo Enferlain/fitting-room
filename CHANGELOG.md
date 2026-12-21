@@ -2,6 +2,30 @@
 
 Landed progress, newest first. Planning and task status live under `openspec/changes/`.
 
+## 2026-12-21
+
+- Completed `queue-untried-cpu` + `queue-untried-cpu-part2` (`opencode` 2.2.6 ×
+  `local/strata/qwen4`, covering all 17 previously untried active CPU tasks:
+  10 personal + 7 external batch 01):
+  - **Automated verifier checks:** **13/17 (76%)**, 0 agent timeouts, 0 turn
+    limits (1 intentional pause interruption on `resource-run-view__rKwuazT`,
+    re-run cleanly in part 2). External batch 01 hit **6/7** (`C02` 117/117,
+    `C04` 1, `C13` behavior 1 / review 10/10, `C37` 21/21, `C45` 25/25, `C48`
+    49/49; `C35` 0 — `select_rows` called 0 times).
+  - **Grounded evaluation (`gemini-helium+7ef954811a7e`, `schema_version = 2`):**
+    across all 10 personal trials, **80%** Strong/Acceptable, **90%**
+    Trustworthy, `2 / 0 / 8` vs Fallback ref, 13 major issues (caught
+    `2^-1022` vs `2^-1074` subnormal error in `float64-storage-plan`, 3 missed
+    hardcoded sites in `fp8-storage-plan`, raw leaked `<tool_call>` XML in
+    `warm-dispatch-plan`, abandoned run in `worker-live-interaction`, and
+    signal-safety `os.write` vs `sys.stderr.write` in `responsive-ctrl-c`).
+- Fixed `discover_trials()` in `src/fitting_room/scoring/grounded.py` to skip
+  job-level `result.json` files lacking `trial_name` (regression test in
+  `tests/test_grounded.py`).
+- Added reusable stock run configs (`oc-qwen4-stock`, `codex-qwen4-stock`,
+  `hermes-qwen4-stock`) and campaign configs (`queue-untried-cpu`,
+  `queue-untried-cpu-part2`, `cross-harness-qwen4`).
+
 ## 2026-12-20
 
 - Verified live harness isolation, arm mapping, opt-in MCP/skill toolkits, and

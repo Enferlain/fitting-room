@@ -150,13 +150,21 @@ def discover_trials(paths: list[Path]) -> list[Path]:
             trial = marker.parent
             if trial.parent.name.startswith(("test-oracle", "test-nop")):
                 continue
+            try:
+                meta = json.loads(marker.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(meta, dict) or not meta.get("trial_name"):
+                continue
             if trial not in seen:
                 seen.add(trial)
                 found.append(trial)
     return found
 
 
-def _manifest(directory: Path, prefix: str, *, max_depth: int | None = None, limit: int = 80) -> str:
+def _manifest(
+    directory: Path, prefix: str, *, max_depth: int | None = None, limit: int = 80
+) -> str:
     entries: list[str] = []
     for p in sorted(directory.rglob("*")):
         rel = p.relative_to(directory)
@@ -247,7 +255,8 @@ def _extract_trajectory_artifacts(
             if not need_deliverables:
                 continue
             failed_edit = any(
-                tok in obs_raw.lower() for tok in ("could not find", "error:", "not found", "failed")
+                tok in obs_raw.lower()
+                for tok in ("could not find", "error:", "not found", "failed")
             )
             if fn == "edit" and not failed_edit:
                 fp = str(args.get("filePath") or args.get("path") or "")
@@ -256,7 +265,9 @@ def _extract_trajectory_artifacts(
                     continue
                 if rel not in files:
                     src = repo_dir / rel
-                    orig = src.read_text(encoding="utf-8", errors="replace") if src.is_file() else ""
+                    orig = (
+                        src.read_text(encoding="utf-8", errors="replace") if src.is_file() else ""
+                    )
                     originals[rel] = orig
                     files[rel] = orig
                 old = str(args.get("oldString") or "")
@@ -367,7 +378,9 @@ _HEREDOC_RE = re.compile(
 )
 
 
-def extract_historical_baseline(task_dir: Path, out_dir: Path) -> tuple[bool, str | None, str | None]:
+def extract_historical_baseline(
+    task_dir: Path, out_dir: Path
+) -> tuple[bool, str | None, str | None]:
     """Populate ``out_dir`` with the task's comparative baseline.
 
     Returns ``(ok, baseline_source, context_notes_text)`` where ``baseline_source``
@@ -398,7 +411,8 @@ def extract_historical_baseline(task_dir: Path, out_dir: Path) -> tuple[bool, st
 
     patches = sorted(sol_dir.glob("*.patch"))
     non_script_files = [
-        p for p in sorted(sol_dir.rglob("*"))
+        p
+        for p in sorted(sol_dir.rglob("*"))
         if p.is_file() and p.name != "solve.sh" and p.suffix != ".patch"
     ]
 
@@ -416,9 +430,7 @@ def extract_historical_baseline(task_dir: Path, out_dir: Path) -> tuple[bool, st
         all_patch_text = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in patches)
         # Check if patch touches only markdown/docs/openspec files
         touched = re.findall(r"^\+\+\+ b/(.+)$", all_patch_text, re.MULTILINE)
-        docs_only = bool(touched) and all(
-            t.endswith((".md", ".txt", ".json")) for t in touched
-        )
+        docs_only = bool(touched) and all(t.endswith((".md", ".txt", ".json")) for t in touched)
         if docs_only and repo_src.is_dir():
             with tempfile.TemporaryDirectory(prefix="fr-hist-apply-") as tmp:
                 tmp_repo = Path(tmp) / "repo"
@@ -488,7 +500,9 @@ def _parse_json_reply(text: str) -> dict:
     raise JudgeError(f"grounded evaluator returned non-JSON reply: {raw[:300]!r}")
 
 
-def _ask_workspace(judge: Judge, prompt: str, workspace: Path, key: str) -> tuple[str, int, list[str]]:
+def _ask_workspace(
+    judge: Judge, prompt: str, workspace: Path, key: str
+) -> tuple[str, int, list[str]]:
     """Run one read-only workspace evaluation via agy-cli, claude-cli, or static provider."""
     if judge.provider == "static":
         canned = json.loads(Path(judge.responses or "").read_text(encoding="utf-8"))
@@ -704,7 +718,9 @@ def evaluate_trial(
         raise JudgeError(f"missing base repo snapshot at {repo_src}")
     task_md = strip_canary((task_dir / "instruction.md").read_text(encoding="utf-8"))
     hindsight_file = task_dir / "hindsight_notes.md"
-    hindsight_text = hindsight_file.read_text(encoding="utf-8") if hindsight_file.is_file() else None
+    hindsight_text = (
+        hindsight_file.read_text(encoding="utf-8") if hindsight_file.is_file() else None
+    )
 
     with tempfile.TemporaryDirectory(prefix="fr-grounded-") as tmp:
         tmp_root = Path(tmp)
@@ -769,13 +785,21 @@ def evaluate_trial(
                 if setup_is_a:
                     shutil.copytree(solo_ws / "attempt", comp_ws / "attempt_A")
                     shutil.copytree(hist_tmp, comp_ws / "attempt_B")
-                    a_note = _RECONSTRUCTED_NOTE if deliverable_source == "trajectory_reconstructed" else ""
+                    a_note = (
+                        _RECONSTRUCTED_NOTE
+                        if deliverable_source == "trajectory_reconstructed"
+                        else ""
+                    )
                     b_note = ""
                 else:
                     shutil.copytree(hist_tmp, comp_ws / "attempt_A")
                     shutil.copytree(solo_ws / "attempt", comp_ws / "attempt_B")
                     a_note = ""
-                    b_note = _RECONSTRUCTED_NOTE if deliverable_source == "trajectory_reconstructed" else ""
+                    b_note = (
+                        _RECONSTRUCTED_NOTE
+                        if deliverable_source == "trajectory_reconstructed"
+                        else ""
+                    )
 
                 notes_parts = []
                 if hindsight_text:

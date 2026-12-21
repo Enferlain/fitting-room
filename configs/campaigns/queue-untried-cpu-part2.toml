@@ -1,0 +1,14 @@
+# Resume of queue-untried-cpu (paused cleanly after task 13/17 on 2026-12-20).
+# Remaining 4 active CPU tasks; runs 1 trial at a time on local strata/qwen4 (:8080).
+name = "queue-untried-cpu-part2"
+runs = ["oc-qwen4-stock"]
+repeats = 1
+n_concurrent_trials = 1
+
+[tasks]
+include = [
+  "tasks/sd-scripts/resource-run-view",
+  "tasks/sd-scripts/responsive-ctrl-c",
+  "tasks/sd-scripts/worker-live-interaction",
+  "tasks/sd-scripts/xdsl-preparation-validation",
+]

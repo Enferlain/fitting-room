@@ -1,0 +1,7 @@
+# Stock Codex run on the live local strata/qwen4 server (:8080).
+harness = "codex"
+harness_version = "0.163.0"
+model = "local/strata/qwen4"
+effort = "medium"
+local_port = 8080
+toolkit = "none"

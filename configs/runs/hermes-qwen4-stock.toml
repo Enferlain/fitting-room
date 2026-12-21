@@ -1,0 +1,7 @@
+# Stock Hermes run on the live local strata/qwen4 server (:8080).
+harness = "hermes"
+harness_version = "f97608f178d1ffeca59860195ab7da295f7c8e5f"
+model = "local/strata/qwen4"
+effort = "medium"
+local_port = 8080
+toolkit = "none"
