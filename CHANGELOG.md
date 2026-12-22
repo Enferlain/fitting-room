@@ -4,6 +4,13 @@ Landed progress, newest first. Planning and task status live under `openspec/cha
 
 ## 2026-12-22
 
+- Accepted all 7 ported external batch-01 tasks (`C02`, `C04`, `C13`, `C35`,
+  `C37`, `C45`, `C48`) as `status = "active"` (`external-task-track` `7.2` in
+  `openspec/changes/external-task-track/tasks.md`): 0 infra errors across 21
+  `strata/qwen4` trials (`opencode`, `codex`, `hermes`). `C13`, `C04`, `C37`
+  discriminate well; `C45` catches early bailouts (`codex` `<tool_call>` leak);
+  `C02`, `C35` (post-fix), and `C48` are clean floor checks saturated at 3/3 on
+  `strata/qwen4`. `7.1` remains local-only ×1 repeat (GLM out of usage).
 - Completed `queue-strided-gpu` (`strided-output-disjointness__M9GHxf2`,
   `codex-qwen4-stock`, RTX 3080 UUID, 1h cap) — **the last untried active task**
   (all 49 active personal + 7 external batch-01 tasks now have at least one

@@ -43,8 +43,8 @@ Each port: `task.toml` (upstream record, coverage tags copied from `candidates.t
 
 ## 7. Integration
 
-- [ ] 7.1 Run a mini campaign with every ported task × one hosted and one local configuration × 3 repeats, and verify that `fr report` (or the raw results if 8.4 hasn't landed) shows claim and sub-scores with no unexplained infrastructure errors. Paid-model runs only with the user's OK.
-- [ ] 7.2 Present the ported tasks with their reports at benchmark-foundation checkpoint 2 (7.8), next to the session-derived tasks, and verify the user's accept/hold decision is recorded in each task's coverage `status`.
+- [ ] 7.1 Run a mini campaign with every ported task × one hosted and one local configuration × 3 repeats, and verify that `fr report` (or the raw results if 8.4 hasn't landed) shows claim and sub-scores with no unexplained infrastructure errors. Paid-model runs only with the user's OK. (Partial: ran all 7 tasks × 3 local harnesses × 1 repeat on `strata/qwen4` — 0 infra errors, claim/sub-scores verified in `queue-untried-cpu` and `cross-harness-qwen4`; hosted `zai/glm-5.3-flash` cancelled as out of usage.)
+- [x] 7.2 Present the ported tasks with their reports at benchmark-foundation checkpoint 2 (7.8), next to the session-derived tasks, and verify the user's accept/hold decision is recorded in each task's coverage `status`. (Done 2026-12-22: user accepted all 7 batch-01 tasks as `status = "active"` in `tasks/external/*/task.toml`; noted `C02`, `C35`, `C48` are clean floor checks saturated at 3/3 on `strata/qwen4`.)
 - [x] 7.3 Run `fr tasks grid --min 2` on the final tree, file a bead for each thin cell's best filler (C06, C08 and C36 first), and record the grid output in `CHANGELOG.md`. (Done: filed `fitting-room-841.4`–`.8` for `C06`, `C08`, `C36`, `C09`, `C07`; `C17`/`C38` already in `841.1`; grid recorded in `CHANGELOG.md`.)
 
 ## Workflow follow-up
