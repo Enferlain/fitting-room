@@ -2,6 +2,28 @@
 
 Landed progress, newest first. Planning and task status live under `openspec/changes/`.
 
+## 2026-12-22
+
+- Completed `queue-strided-gpu` (`strided-output-disjointness__M9GHxf2`,
+  `codex-qwen4-stock`, RTX 3080 UUID, 1h cap) — **the last untried active task**
+  (all 49 active personal + 7 external batch-01 tasks now have at least one
+  `strata/qwen4` trial):
+  - **Automated verifier:** `reward = 1.0`, `functional = 1.0` (`PASS` native
+    build, SwiGLU/cat/bridge strided disjoint outputs, 12/12 runtime suite
+    preserved, confined strided stores accepted).
+  - **Hidden finding:** `findings = 0.0` (0/1 avoided) — failed
+    `test_unconfined_stores_over_disjoint_views_refused` (`flat_refused = None`,
+    `shift_refused = None`): store expressions were not checked to stay
+    confined to their views before trusting disjointness.
+  - **Effort & harness notes:** `20.9m` agent time (`23m 33s` total), `113`
+    turns, `149` tool calls (`11` failed, `0` repeated), `16,564,342` input /
+    `148,336` output tokens, `Verified before finishing = 100%`. Hit a Codex
+    `NonZeroAgentExitCodeError` on turn 113 (`remote compaction v2 expected
+    exactly one compaction output item, got 0 from 2 output items`) after
+    finishing its work. Also confirmed WSL2 `/dev/dxg` soft-isolation caveat:
+    the agent ran `CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0`,
+    overriding the container's RTX 3080 UUID onto GPU 0 (RTX 3090).
+
 ## 2026-12-21
 
 - Fixed `C35-pytorch-rowselect-op` verifier mock brittleness (gitignored
