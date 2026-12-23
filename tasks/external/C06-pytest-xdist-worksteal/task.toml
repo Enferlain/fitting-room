@@ -1,0 +1,60 @@
+schema_version = "1.4"
+
+[task]
+name = "fr/external-c06-pytest-xdist-worksteal"
+version = "1.0.0"
+description = "Trace worksteal ownership, prefetch race and donor crash in pytest-xdist."
+
+[metadata]
+source = "upstream"
+repo = "pytest-xdist"
+upstream = "https://github.com/pytest-dev/pytest-xdist"
+commit = "9243bc1c844e27e2e8141f6223b33f12d9d5d39e"
+track = "investigative"
+category = "investigation"
+work_type = "investigation"
+mode = "public"
+visibility = "public"
+difficulty = "discovery"
+grading = "answer"
+# Template enum options and fixture-defined node IDs visible to the agent.
+leak_allow = ["all_or_none", "item1", "unscheduled_reply"]
+
+[metadata.coverage]
+id = "C06"
+track = "external"
+repo = "pytest-xdist"
+title = "Worksteal ownership, prefetch and donor crash"
+pattern = "investigation"
+domains = ["concurrency", "build-tooling"]
+languages = ["python"]
+env = "cpu"
+setup = 2
+grading = "checkable_answer"
+demands = ["trace-cross-boundary", "measure-not-read"]
+familiarity = "unfamiliar"
+evidence = "validated"
+status = "pilot"
+
+[metadata.validation]
+noop = 0
+oracle = 1
+alternative = 1
+near-miss = 0
+
+[verifier]
+timeout_sec = 300.0
+environment_mode = "shared"
+
+[agent]
+timeout_sec = 14400.0  # hang guard only; agent time is recorded, not graded
+network_mode = "allowlist"
+allowed_hosts = []
+
+[environment]
+docker_image = "localhost/fr-base/cpu:1"
+network_mode = "public"
+build_timeout_sec = 600.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 8192

@@ -1,0 +1,9 @@
+# External upstream (external-task-track): ninja, C08.
+# Stdlib Python only; ninja itself is built from /work/ninja with GCC/G++.
+[benchmark]
+kind = "external"
+upstream = "https://github.com/ninja-build/ninja"
+python = "3.12.14"
+requirements = "requirements/c08.txt"
+python_paths = []
+packages = ["ninja"]

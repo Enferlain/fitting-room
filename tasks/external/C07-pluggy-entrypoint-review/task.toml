@@ -1,0 +1,62 @@
+schema_version = "1.4"
+
+[task]
+name = "fr/external-c07-pluggy-entrypoint-review"
+version = "1.0.0"
+description = "Review and fix a staged entry-point bookkeeping refactor in pluggy."
+
+[metadata]
+source = "upstream"
+repo = "pluggy"
+upstream = "https://github.com/pytest-dev/pluggy"
+commit = "93de545c3a31880feaf0f6bb8870b30d602cf681"
+track = "coding"
+category = "review"
+work_type = "review"
+mode = "public"
+visibility = "public"
+difficulty = "discovery"
+grading = "test"
+# Disposition enum labels visible in review-format.json.
+leak_allow = ["confirmed", "dismissed"]
+
+[metadata.coverage]
+id = "C07"
+track = "external"
+repo = "pluggy"
+title = "Entry-point bookkeeping refactor review"
+pattern = "review"
+domains = ["build-tooling"]
+languages = ["python"]
+env = "cpu"
+setup = 1
+grading = "new_test"
+demands = ["judge-claims", "reproduce"]
+familiarity = "unfamiliar"
+evidence = "validated"
+status = "reserve"
+
+[metadata.validation]
+noop = { behavior = 0, review_passed = 0 }
+oracle = { behavior = 1, review_passed = 8 }
+alternative = { behavior = 1, review_passed = 8 }
+near-miss = { behavior = 0, review_passed = 8 }
+pristine = { behavior = 1, review_passed = 0 }
+historical = { behavior = 0, review_passed = 0 }
+
+[verifier]
+timeout_sec = 300.0
+environment_mode = "shared"
+
+[agent]
+timeout_sec = 14400.0  # hang guard only; agent time is recorded, not graded
+network_mode = "allowlist"
+allowed_hosts = []
+
+[environment]
+docker_image = "localhost/fr-base/cpu:1"
+network_mode = "public"
+build_timeout_sec = 600.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 8192

@@ -1,0 +1,19 @@
+{
+  "phases": {
+    "cold": "<sorted list of edge labels executed, subset of ['generate', 'use_header', 'use_manifest']>",
+    "edit": "<sorted list of edge labels executed>",
+    "warm_log_retained": "<sorted list of edge labels executed>",
+    "warm_log_removed": "<sorted list of edge labels executed>"
+  },
+  "gen_h_mtime_unchanged_after_edit": "<boolean>",
+  "semantics": {
+    "edit_pruned_edge": "<'use_header' | 'use_manifest' | 'none'>",
+    "edit_prune_mechanism": "<'Plan::CleanNode' | 'Builder::SkipOutputs' | 'DependencyScan::RecomputeNodeDirty'>",
+    "warm_retained_check_source": "<'build_log_mtime_and_command_hash' | 'output_file_mtime_only' | 'content_hash'>",
+    "warm_log_removed_producer_dirty_reason": "<'output_older_than_input' | 'missing_command_log' | 'command_changed'>",
+    "warm_log_removed_consumers_dirty_reason": "<'missing_command_log' | 'output_older_than_input' | 'command_changed'>",
+    "warm_log_removed_matches_edit_schedule": "<boolean>",
+    "dirty_scan_source": "<repository-relative path>",
+    "finish_command_source": "<repository-relative path>"
+  }
+}

@@ -1,0 +1,1 @@
+# Visible-only task: PyTorch 2.15.0+cpu comes from the pinned store environment.

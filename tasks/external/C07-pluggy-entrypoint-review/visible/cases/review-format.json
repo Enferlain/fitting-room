@@ -1,0 +1,18 @@
+{
+  "R1": {
+    "disposition": "<'confirmed' | 'dismissed'>",
+    "distinfo_enumerated_on_canonical_name": "<boolean: true if the staged code enumerates the plugin's distinfo under the canonical registered name>"
+  },
+  "R2": {
+    "disposition": "<'confirmed' | 'dismissed'>",
+    "zero_hook_unregister_leaves_stale_dist": "<boolean: true if the staged code leaves the dist entry behind after unregistering a zero-hook plugin>"
+  },
+  "R3": {
+    "disposition": "<'confirmed' | 'dismissed'>",
+    "blocked_ep_invokes_load": "<boolean: true if the staged code calls ep.load() for a pre-blocked name>"
+  },
+  "R4": {
+    "disposition": "<'confirmed' | 'dismissed'>",
+    "declined_registration_increments_count": "<boolean: true if the staged code increments count when register() returns None>"
+  }
+}

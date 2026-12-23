@@ -1,0 +1,8 @@
+# External upstream (external-task-track): pluggy, C07.
+[benchmark]
+kind = "external"
+upstream = "https://github.com/pytest-dev/pluggy"
+python = "3.12.14"
+requirements = "requirements/c07.txt"
+python_paths = ["src"]
+packages = ["pluggy"]

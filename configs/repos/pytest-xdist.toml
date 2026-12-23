@@ -1,0 +1,8 @@
+# External upstream (external-task-track): pytest-xdist, C06.
+[benchmark]
+kind = "external"
+upstream = "https://github.com/pytest-dev/pytest-xdist"
+python = "3.12.14"
+requirements = "requirements/c06.txt"
+python_paths = ["src"]
+packages = ["xdist"]

@@ -1,0 +1,2 @@
+# No Python packages required for Ninja (C08): bootstrap/configure uses stdlib Python
+# and the container's GCC/G++ toolchain. Ninja is built from /work/ninja.

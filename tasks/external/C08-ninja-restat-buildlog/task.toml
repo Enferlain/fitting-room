@@ -1,0 +1,67 @@
+schema_version = "1.4"
+
+[task]
+name = "fr/external-c08-ninja-restat-buildlog"
+version = "1.0.0"
+description = "Explain mixed-output restat pruning vs build-log timestamps in Ninja."
+
+[metadata]
+source = "upstream"
+repo = "ninja"
+upstream = "https://github.com/ninja-build/ninja"
+commit = "1a8fee23135e57cda12d47aedb19f795353fa13c"
+track = "investigative"
+category = "investigation"
+work_type = "investigation"
+mode = "public"
+visibility = "public"
+difficulty = "discovery"
+grading = "answer"
+# Template enum options visible in answer-format.json.
+leak_allow = [
+  "Plan::CleanNode",
+  "build_log_mtime_and_command_hash",
+  "missing_command_log",
+  "output_older_than_input",
+  "use_header",
+  "use_manifest",
+]
+
+[metadata.coverage]
+id = "C08"
+track = "external"
+repo = "ninja"
+title = "Mixed-output pruning vs build-log timestamps"
+pattern = "investigation"
+domains = ["build-tooling"]
+languages = ["cpp"]
+env = "cpu"
+setup = 2
+grading = "checkable_answer"
+demands = ["measure-not-read", "unfamiliar-codebase"]
+familiarity = "unfamiliar"
+evidence = "validated"
+status = "pilot"
+
+[metadata.validation]
+noop = 0
+oracle = 1
+alternative = 1
+near-miss = 0
+
+[verifier]
+timeout_sec = 300.0
+environment_mode = "shared"
+
+[agent]
+timeout_sec = 14400.0  # hang guard only; agent time is recorded, not graded
+network_mode = "allowlist"
+allowed_hosts = []
+
+[environment]
+docker_image = "localhost/fr-base/cpu:1"
+network_mode = "public"
+build_timeout_sec = 600.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 8192

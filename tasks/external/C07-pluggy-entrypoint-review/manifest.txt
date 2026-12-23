@@ -1,0 +1,6 @@
+# Upstream paths at the pinned commit; visible/ overlays the staged
+# entry-point bookkeeping refactor in src/pluggy/_manager.py and cases/.
+LICENSE
+pyproject.toml
+src
+testing

@@ -1,0 +1,31 @@
+{
+  "torch_version": "<string>",
+  "dynamic_false": [
+    {
+      "n": "<int>",
+      "output_shape": "<list[int]>",
+      "calls_captured": "<int>",
+      "unique_graphs": "<int>"
+    }
+  ],
+  "dynamic_none": [
+    {
+      "n": "<int>",
+      "output_shape": "<list[int]>",
+      "calls_captured": "<int>",
+      "unique_graphs": "<int>"
+    }
+  ],
+  "new_graph_rows_dynamic_false": "<list[int]: row counts that incremented unique_graphs, in call order, keeping duplicates>",
+  "new_graph_rows_dynamic_none": "<list[int]: row counts that incremented unique_graphs, in call order, keeping duplicates>",
+  "reused_graph_rows_dynamic_false": "<list[int]: row counts that did NOT increment unique_graphs, in call order, keeping duplicates>",
+  "reused_graph_rows_dynamic_none": "<list[int]: row counts that did NOT increment unique_graphs, in call order, keeping duplicates>",
+  "eager_parity_passed": "<boolean>",
+  "generated_wrapper": {
+    "has_fused_elementwise_cpp_kernel": "<boolean>",
+    "cpp_kernel_prefix": "<string: generated C++ kernel name with the trailing '_<index>' suffix removed, e.g. for 'cpp_fused_foo_0' write 'cpp_fused_foo'>",
+    "matmul_handoff_call": "<'extern_kernels.mm' | 'extern_kernels.addmm' | 'extern_kernels.bmm' | 'inline_cpp_loop'>",
+    "matmul_fused_into_cpp_loop": "<boolean>",
+    "layout_varied_in_fixture": "<boolean>"
+  }
+}

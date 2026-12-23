@@ -2,6 +2,39 @@
 
 Landed progress, newest first. Planning and task status live under `openspec/changes/`.
 
+## 2026-12-23
+
+- Authored, Podman-validated, and independently reviewed four CPU-only Batch 02
+  external tasks (`C06`, `C07`, `C08`, `C36`; 41/41 control trials with 0 infra
+  errors, all leak probes clean; reports in `validation/external/*/report.md`):
+  - **`C06` `pytest-xdist-worksteal`** (`fitting-room-841.4`): clean upstream
+    `src/` + offline `_version.py` stub, 3-branch fixture (prefetch race, full
+    steal, donor crash) + stale `worksteal.py` docstring trap (`testreport` vs
+    `runtest_protocol_complete`). `noop` `0/29`, `oracle` ×5 `29/29`,
+    `alternative` `29/29`, `near-miss` `27/29`, `upstream-smoke` (`pytest -n 2
+    --dist worksteal`) `29/29`.
+  - **`C07` `pluggy-entrypoint-review`** (`fitting-room-841.8`): fills thin cell
+    `build-tooling / review`; mutated `_manager.py` with independent canonical
+    name and zero-hook cleanup defects and two preserved dismissed reports.
+    Separate `behavior` / `review` sub-scores: `noop` `0 / 0`, `oracle` ×5
+    `1 / 8`, `alternative` `1 / 8`, `near-miss` `0 / 8`, `pristine` `1 / 0`,
+    `historical` (`4d6b10d2`) `0 / 0`, `upstream-smoke` `1 / 8`.
+  - **`C08` `ninja-restat-buildlog`** (`fitting-room-841.5`): clean upstream
+    source bootstrapped in-container with GCC/G++ (no prebuilt binary), 4-phase
+    mixed-output `restat` fixture. `noop` `0/13`, `oracle` ×5 `13/13`,
+    `alternative` (live bootstrap + `fixture.py`) `13/13`, `near-miss` `10/13`.
+  - **`C36` `pytorch-inductor-burst`** (`fitting-room-841.6`): visible-only
+    fixture reusing pinned PyTorch `2.15.0+cpu` (`requirements/c35.txt`) with
+    private temp `TORCH_COMPILE_DEBUG_DIR` / `TORCHINDUCTOR_CACHE_DIR`. `noop`
+    `0/45`, `oracle` ×5 `45/45`, `alternative` (live Dynamo/Inductor C++
+    compile + full `output_code.py`) `45/45`, `near-miss` `39/45`.
+  - Medium-reasoning reviews (`Gemini Helium (Medium)`) surfaced and fixed a
+    `[CRITICAL]` schema ambiguity in `C36` (`cpp_kernel_prefix` suffix rule +
+    full `output_code.py` output), outcome narration in `C08`, weak distractors
+    in `C08`/`C36`, queue-order clarification in `C06`, and `_name2dist` hint in
+    `C07`. Also noted `C09` `egg` @ `73975c98` has no committed `Cargo.lock`
+    (`fitting-room-841.7`).
+
 ## 2026-12-22
 
 - Accepted all 7 ported external batch-01 tasks (`C02`, `C04`, `C13`, `C35`,

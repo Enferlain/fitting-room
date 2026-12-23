@@ -1,0 +1,8 @@
+# External task (external-task-track): PyTorch Inductor CPU burst, C36.
+# Reuses pinned PyTorch 2.15.0+cpu wheel (git d0f2af8b) from requirements/c35.txt.
+[benchmark]
+kind = "external"
+python = "3.12.14"
+requirements = "requirements/c35.txt"
+python_paths = ["."]
+packages = ["inductor_burst_fixture"]

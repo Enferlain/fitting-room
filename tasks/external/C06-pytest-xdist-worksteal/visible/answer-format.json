@@ -1,0 +1,39 @@
+{
+  "initial_steal_request": "<list[int]: indices sent in the initial steal command to donor A>",
+  "min_pending": "<int: MIN_PENDING threshold in WorkStealingScheduling>",
+  "max_concurrent_steals": "<int: max simultaneous outstanding steal requests>",
+  "prefetch_race": {
+    "donor_local_queue_before": "<list[int]>",
+    "worker_unscheduled_response": "<list[int]>",
+    "donor_local_queue_after": "<list[int]>",
+    "controller_pending_a_after": "<list[int]>",
+    "controller_pending_b_after": "<list[int]: in queue order, not sorted>",
+    "steal_requested_from_after": "<string node name or null>",
+    "next_steal_request_indices": "<list[int]: indices requested in the follow-up steal command sent to A, or []>"
+  },
+  "full_steal": {
+    "donor_local_queue_before": "<list[int]>",
+    "worker_unscheduled_response": "<list[int]>",
+    "donor_local_queue_after": "<list[int]>",
+    "controller_pending_a_after": "<list[int]>",
+    "controller_pending_b_after": "<list[int]: in queue order, not sorted>",
+    "steal_requested_from_after": "<string node name or null>"
+  },
+  "donor_crash": {
+    "completed_item_index": "<int>",
+    "crash_item_nodeid": "<string nodeid returned by remove_node(A)>",
+    "global_pending_after": "<list[int]>",
+    "controller_pending_b_after": "<list[int]: in queue order, not sorted>",
+    "steal_requested_from_after": "<string node name or null>"
+  },
+  "semantics": {
+    "removal_policy": "<'all_or_none' | 'partial'>",
+    "controller_updates_ownership_on": "<'unscheduled_reply' | 'send_steal'>",
+    "completion_event_for_scheduler": "<string: worker event name that actually drives scheduler completion>",
+    "dsession_handler_for_completion": "<string: DSession method name calling sched.mark_test_complete>",
+    "crash_item_depends_on_observed_completions": "<boolean>",
+    "worker_source": "<repository-relative path>",
+    "scheduler_source": "<repository-relative path>",
+    "controller_event_source": "<repository-relative path>"
+  }
+}

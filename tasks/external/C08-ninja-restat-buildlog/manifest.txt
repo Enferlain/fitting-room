@@ -1,0 +1,5 @@
+# Upstream paths at the pinned commit.
+COPYING
+configure.py
+misc/ninja_syntax.py
+src
